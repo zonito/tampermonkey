@@ -145,11 +145,14 @@ Notes:
   `localhost`, so it works from the x.com page. A collector on another
   host (for example a LAN IP) needs that host added as an `@connect` line
   in the script header first.
-- There is no Varuna X search-feed ingest endpoint yet. Varuna has only
-  single-tweet lookup `GET /v1/vendors/x/tweet/{id}` and the Clef-2 route
-  `POST /v1/varuna/clef2/ask`. If a Varuna ingest route is wanted as the
-  sink, that is a separate follow-up task; this prototype does not invent
-  one.
+- Varuna sink (AH-2160, live 14 Dec 2026): point the collector URL at
+  `http://127.0.0.1:8400/v1/vendors/x/search-feed`. Varuna stores tweets
+  deduped by tweet id (durable across tabs and restarts) and returns
+  `{received, accepted, duplicates}` per batch. Health read:
+  `GET /v1/vendors/x/search-feed/status`. The default URL above stays
+  the standalone test collector; Varuna is the durable sink. Varuna
+  also has single-tweet lookup `GET /v1/vendors/x/tweet/{id}` and the
+  Clef-2 route `POST /v1/varuna/clef2/ask`.
 
 ## How capture works
 
