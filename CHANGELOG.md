@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-14 (v0.1.0)
+
+- Add X Feed Collector (`scripts/x-feed-collector.user.js`) v0.1.0: read-only
+  Tampermonkey capture for X search feeds (default $CBRS OR $NBIS).
+  Primary GraphQL SearchTimeline interception (never hardcodes the rotating
+  queryId), DOM fallback, dedupe by tweet id, persisted queue with retry,
+  on-page panel with collector URL config and Download JSON. Default
+  collector http://127.0.0.1:8765/v1/x-feed, configurable, works standalone
+  with no collector. Tests in `scripts/x-feed-collector.test.mjs`
+  (synthetic fixtures only, 13 tests); live X test still to run by Zonito,
+  steps in `scripts/X-FEED-COLLECTOR.md`. Phase 2 (Jev/Clef-2 filtering,
+  validation, Memos) explicitly out of scope.
+
 ## 2026-10-23 (v0.11.0)
 
 - IBKR Enhancer session guardian, built after the finding that the
