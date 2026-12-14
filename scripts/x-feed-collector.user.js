@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.1.0
-// @description  Read-only collector for X search feeds ($CBRS, $NBIS): captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for a local collector, never posts, likes or follows.
+// @version      0.2.0
+// @description  Read-only collector for X search feeds ($CBRS, $NBIS): captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for a local collector, auto-refreshes the search page in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -317,7 +317,7 @@
   function buildCollectorPayload(tweets, meta) {
     return {
       source: 'x-feed-collector',
-      version: '0.1.0',
+      version: '0.2.0',
       query: (meta && meta.query) || '',
       capturedAtISO: new Date().toISOString(),
       tweets: tweets || []
@@ -339,6 +339,76 @@
       }
     }
     return false;
+  }
+
+  // ---- Auto-refresh (background-tolerant, best-effort) ----
+  // Chrome throttles hidden timers: about once a second under 5 minutes
+  // hidden, about once a minute after 5+ minutes hidden (intensive
+  // throttling); requestAnimationFrame stops entirely while hidden.
+  // Reloads are therefore scheduled by timestamp deadline on a plain
+  // setInterval, never by chained setTimeout and never by counting
+  // ticks: throttling delays a reload by at most about a minute and
+  // never loses it. Visible cadence is fixed at 5 minutes; the chosen
+  // interval (5/10/15 min, default 10) sets the hidden cadence with
+  // plus/minus 2 minutes of jitter. At most one reload per interval:
+  // there is no catch-up burst after a long throttle gap.
+  var REFRESH_INTERVALS_MIN = [5, 10, 15];
+  var DEFAULT_REFRESH_INTERVAL_MIN = 10;
+  var VISIBLE_REFRESH_MS = 5 * 60 * 1000;
+  var HIDDEN_JITTER_MS = 2 * 60 * 1000;
+  var REFRESH_TICK_MS = 15 * 1000;
+  var SKIP_RETRY_MS = 30 * 1000;
+  var SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+  function normalizeRefreshIntervalMin(v) {
+    var n = Number(v);
+    for (var i = 0; i < REFRESH_INTERVALS_MIN.length; i++) {
+      if (REFRESH_INTERVALS_MIN[i] === n) return n;
+    }
+    return DEFAULT_REFRESH_INTERVAL_MIN;
+  }
+
+  // Effective reload interval in ms. `rand` is injectable for tests and
+  // must return [0, 1); the hidden jitter maps it to +/- 2 minutes.
+  function resolveRefreshIntervalMs(intervalMin, isHidden, rand) {
+    if (!isHidden) return VISIBLE_REFRESH_MS;
+    var base = normalizeRefreshIntervalMin(intervalMin) * 60 * 1000;
+    var r = (typeof rand === 'function') ? rand() : Math.random();
+    if (!(r >= 0 && r <= 1)) r = 0.5;
+    var ms = base + Math.round((r * 2 - 1) * HIDDEN_JITTER_MS);
+    return ms < 60 * 1000 ? 60 * 1000 : ms;
+  }
+
+  function computeNextReloadAt(nowMs, intervalMin, isHidden, rand) {
+    return nowMs + resolveRefreshIntervalMs(intervalMin, isHidden, rand);
+  }
+
+  // Deadline check: compare wall-clock timestamps, never tick counts.
+  function isReloadDue(nowMs, nextReloadAtMs) {
+    return nextReloadAtMs !== null && nextReloadAtMs !== undefined && nowMs >= nextReloadAtMs;
+  }
+
+  // Reload gate. Priority order is the log order: off, stopped, paused,
+  // typing, composer/modal. `typing` means a text field is focused;
+  // `composerOpen` means a composer or modal is present in the page.
+  function evaluateReloadGate(s) {
+    var g = s || {};
+    if (!g.autoRefreshOn) return { allow: false, reason: 'auto-refresh off' };
+    if (g.stopped) return { allow: false, reason: 'auto-refresh stopped after 6h hidden, reopen the tab to resume' };
+    if (g.paused) return { allow: false, reason: 'paused' };
+    if (g.typing) return { allow: false, reason: 'typing' };
+    if (g.composerOpen) return { allow: false, reason: 'composer or modal open' };
+    return { allow: true, reason: '' };
+  }
+
+  // True after 6 hours continuously hidden with no capture in that
+  // window. A capture within the last 6 hours keeps auto-refresh alive
+  // (the feed is demonstrably still flowing); visibility resumes it.
+  function shouldStopAfterHidden(nowMs, hiddenSinceMs, lastCaptureMs) {
+    if (!hiddenSinceMs) return false;
+    if (nowMs - hiddenSinceMs < SIX_HOURS_MS) return false;
+    if (lastCaptureMs && (nowMs - lastCaptureMs) < SIX_HOURS_MS) return false;
+    return true;
   }
 
   // ================= PARSER END =================
@@ -375,7 +445,9 @@
     collectorUrl: gmGet('collectorUrl', DEFAULT_COLLECTOR_URL),
     queries: gmGet('queries', DEFAULT_QUERIES.slice()),
     paused: gmGet('paused', false),
-    collapsed: gmGet('collapsed', false)
+    collapsed: gmGet('collapsed', false),
+    autoRefresh: gmGet('autoRefresh', true),
+    refreshIntervalMin: normalizeRefreshIntervalMin(gmGet('refreshIntervalMin', DEFAULT_REFRESH_INTERVAL_MIN))
   };
 
   var state = {
@@ -385,10 +457,18 @@
     queue: [],
     failures: 0,
     lastCaptureAt: null,
+    lastCaptureAtMs: null,
     lastCaptureSource: null,
     collectorStatus: 'idle',
     flushTimer: null,
-    domTimer: null
+    domTimer: null,
+    refreshTimer: null,
+    nextReloadAt: null,
+    lastReloadAt: null,
+    hiddenSinceAt: null,
+    stopped: false,
+    reloadPending: false,
+    lastRefreshLog: ''
   };
 
   // Restore the unsent queue so a reload never silently loses tweets.
@@ -399,6 +479,24 @@
       for (var qi = 0; qi < state.queue.length; qi++) state.seen.add(state.queue[qi].id);
     }
   } catch (e) { state.queue = []; }
+
+  // Restore auto-refresh clocks so they survive reloads: a hidden reload
+  // every interval must not reset the 6-hour hidden clock, and the panel
+  // shows the previous reload after the page comes back.
+  try {
+    state.lastReloadAt = gmGet('lastReloadAt', null);
+    state.lastCaptureAtMs = gmGet('lastCaptureAtMs', null);
+    var savedHiddenSince = gmGet('hiddenSinceAt', null);
+    if (document.visibilityState === 'hidden' && savedHiddenSince) {
+      state.hiddenSinceAt = savedHiddenSince;
+    } else if (savedHiddenSince) {
+      state.hiddenSinceAt = null;
+      gmSet('hiddenSinceAt', null);
+    }
+    if (state.hiddenSinceAt && shouldStopAfterHidden(Date.now(), state.hiddenSinceAt, state.lastCaptureAtMs)) {
+      state.stopped = true;
+    }
+  } catch (e) { /* fresh clocks */ }
 
   function persistQueue() {
     gmSet('queue', state.queue);
@@ -420,6 +518,8 @@
     enqueueTweets(state.queue, fresh);
     persistQueue();
     state.lastCaptureAt = new Date();
+    state.lastCaptureAtMs = state.lastCaptureAt.getTime();
+    gmSet('lastCaptureAtMs', state.lastCaptureAtMs);
     state.lastCaptureSource = source;
     log('captured', fresh.length, 'new tweets via', source, '| queued:', state.queue.length);
     updatePanel();
@@ -583,6 +683,142 @@
     }
   }
 
+  // ================= AUTO-REFRESH =================
+  // Background-tolerant by design: reloads are allowed while hidden.
+  // A minimized window is a hidden document and Chrome throttles its
+  // timers (about once a minute under intensive throttling), so the
+  // reload is scheduled by timestamp deadline on one plain setInterval
+  // tick, never chained setTimeout and never tick counting. Minimized
+  // running is best-effort, not guaranteed (see X-FEED-COLLECTOR.md).
+
+  function isHiddenDoc() {
+    try { return document.visibilityState === 'hidden' || document.hidden === true; } catch (e) { return false; }
+  }
+
+  function isUserTyping() {
+    try {
+      var el = document.activeElement;
+      if (!el) return false;
+      if (el.isContentEditable) return true;
+      var tag = (el.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    } catch (e) { return false; }
+  }
+
+  // Best-effort composer/modal detector: X renders compose boxes and
+  // dialogs into the page only while they are open. A false negative
+  // here at worst reloads over an unusually-shaped dialog; the typing
+  // check above still protects every focused text field.
+  function isComposerOrModalOpen() {
+    try {
+      if (document.querySelector('[data-testid="tweetTextarea_0"]')) return true;
+      if (document.querySelector('[role="dialog"]')) return true;
+      return false;
+    } catch (e) { return false; }
+  }
+
+  function setRefreshLog(msg) {
+    state.lastRefreshLog = (msg || '') + ' · ' + fmtTime(new Date());
+    if (panelEls && panelEls.refreshLogEl) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
+  }
+
+  // One best-effort send attempt before reloading. The queue is already
+  // persisted in GM storage and tweet-id dedupe survives the reload, so
+  // a failed attempt loses nothing: after the reload the restored queue
+  // drains through the normal retry loop.
+  function attemptFlushBeforeReload() {
+    if (settings.paused || !state.queue.length) return Promise.resolve();
+    var batch = state.queue.slice(0, MAX_BATCH);
+    var ids = batch.map(function (t) { return t.id; });
+    var sendP;
+    try { sendP = sendBatch(batch); } catch (e) { return Promise.resolve(); }
+    var waitP = new Promise(function (resolve) { setTimeout(resolve, 3000); });
+    return Promise.race([sendP, waitP]).then(function (result) {
+      if (result && result.ok) {
+        state.queue = ackSent(state.queue, ids);
+        state.sentCount += ids.length;
+        state.failures = 0;
+        state.collectorStatus = 'ok';
+        persistQueue();
+        log('pre-reload flush sent', ids.length, 'tweets to collector');
+      } else {
+        log('pre-reload flush did not complete; queue kept for after reload:', state.queue.length);
+      }
+    }).catch(function () {
+      log('pre-reload flush error; queue kept for after reload:', state.queue.length);
+    });
+  }
+
+  function doAutoReload(where) {
+    if (state.reloadPending) return;
+    state.reloadPending = true;
+    var now = Date.now();
+    state.lastReloadAt = now;
+    gmSet('lastReloadAt', now);
+    log('auto-refresh reload (' + where + '), queued:', state.queue.length);
+    setRefreshLog('Reloading (' + where + '); queue kept if collector is unreachable');
+    persistQueue();
+    attemptFlushBeforeReload().then(function () {
+      try { window.location.reload(); } catch (e) { /* reload unavailable in this context */ }
+    });
+  }
+
+  function checkAutoRefresh() {
+    if (!settings.autoRefresh) return;
+    var now = Date.now();
+    var hidden = isHiddenDoc();
+    if (hidden && shouldStopAfterHidden(now, state.hiddenSinceAt, state.lastCaptureAtMs)) {
+      if (!state.stopped) {
+        state.stopped = true;
+        gmSet('autoRefreshStopped', true);
+        log('auto-refresh stopped after 6h hidden, reopen the tab to resume');
+        setRefreshLog('auto-refresh stopped after 6h hidden, reopen the tab to resume');
+      }
+      updatePanel();
+      return;
+    }
+    if (!isReloadDue(now, state.nextReloadAt)) return;
+    var gate = evaluateReloadGate({
+      autoRefreshOn: settings.autoRefresh,
+      paused: settings.paused,
+      stopped: state.stopped,
+      typing: isUserTyping(),
+      composerOpen: isComposerOrModalOpen()
+    });
+    if (!gate.allow) {
+      state.nextReloadAt = now + SKIP_RETRY_MS;
+      log('auto-refresh skipped:', gate.reason);
+      setRefreshLog('Refresh skipped: ' + gate.reason);
+      updatePanel();
+      return;
+    }
+    doAutoReload(hidden ? 'hidden' : 'visible');
+  }
+
+  function onVisibilityChange() {
+    var now = Date.now();
+    if (isHiddenDoc()) {
+      if (!state.hiddenSinceAt) {
+        state.hiddenSinceAt = now;
+        gmSet('hiddenSinceAt', now);
+      }
+      log('tab hidden; auto-refresh continues in background (best-effort while minimized)');
+    } else {
+      state.hiddenSinceAt = null;
+      gmSet('hiddenSinceAt', null);
+      if (state.stopped) {
+        state.stopped = false;
+        gmSet('autoRefreshStopped', false);
+        log('tab visible; auto-refresh resumed');
+        setRefreshLog('Auto-refresh resumed (tab visible)');
+      }
+    }
+    if (settings.autoRefresh) {
+      state.nextReloadAt = computeNextReloadAt(now, settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+    }
+    updatePanel();
+  }
+
   // ================= PANEL =================
 
   var panelEls = null;
@@ -595,12 +831,15 @@
 
   function fmtTime(d) {
     if (!d) return '-';
-    try { return d.toLocaleTimeString(); } catch (e) { return String(d); }
+    try {
+      var dt = (d instanceof Date) ? d : new Date(d);
+      return dt.toLocaleTimeString();
+    } catch (e) { return String(d); }
   }
 
   function createPanel() {
     if (panelEls || !document.body) return;
-    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:250px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:8px}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5}'); } catch (e) { /* styling is best effort */ }
+    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:250px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:8px}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}'); } catch (e) { /* styling is best effort */ }
     var panel = makeEl('div');
     panel.id = 'xfc-panel';
     var head = makeEl('div');
@@ -621,7 +860,7 @@
 
     var body = makeEl('div');
     var rows = {};
-    [['Query', 'query'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector']].forEach(function (pair) {
+    [['Query', 'query'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility']].forEach(function (pair) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
@@ -652,7 +891,7 @@
 
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: '0.1.0', query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
+      var data = { source: 'x-feed-collector', version: '0.2.0', query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -674,14 +913,70 @@
     });
     body.appendChild(pauseBtn);
 
-    var note = makeEl('div', 'Read-only. Never likes, posts, follows or DMs. Tweets stay queued until the collector answers.');
+    var autoBtn = makeEl('button', settings.autoRefresh ? 'Auto-refresh: ON' : 'Auto-refresh: OFF');
+    autoBtn.addEventListener('click', function () {
+      settings.autoRefresh = !settings.autoRefresh;
+      gmSet('autoRefresh', settings.autoRefresh);
+      if (settings.autoRefresh) {
+        state.stopped = false;
+        gmSet('autoRefreshStopped', false);
+        state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+        setRefreshLog('Auto-refresh on (' + settings.refreshIntervalMin + ' min hidden ±2 min jitter, 5 min visible)');
+      } else {
+        setRefreshLog('Auto-refresh off');
+      }
+      refreshAutoControls();
+      updatePanel();
+    });
+    body.appendChild(autoBtn);
+
+    var intervalWrap = makeEl('div');
+    var intervalBtns = {};
+    [5, 10, 15].forEach(function (mins) {
+      var b = makeEl('button', mins + ' min');
+      b.className = 'xfc-ghost';
+      b.addEventListener('click', function () {
+        settings.refreshIntervalMin = normalizeRefreshIntervalMin(mins);
+        gmSet('refreshIntervalMin', settings.refreshIntervalMin);
+        if (settings.autoRefresh) {
+          state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+        }
+        setRefreshLog('Refresh interval set to ' + settings.refreshIntervalMin + ' min (hidden, ±2 min jitter; visible is 5 min)');
+        refreshAutoControls();
+        updatePanel();
+      });
+      intervalBtns[mins] = b;
+      intervalWrap.appendChild(b);
+    });
+    body.appendChild(intervalWrap);
+
+    var refreshLogEl = makeEl('div', state.lastRefreshLog || '-');
+    refreshLogEl.className = 'xfc-note';
+    body.appendChild(refreshLogEl);
+
+    var note = makeEl('div', 'Read-only. Never likes, posts, follows or DMs. Tweets stay queued until the collector answers. Minimized tab: auto-refresh is best-effort, not guaranteed (Chrome throttles hidden timers; Memory Saver may discard the tab). For reliable capture keep a corner of the window visible, or capture server-side later.');
     note.className = 'xfc-note';
     body.appendChild(note);
 
     body.style.display = settings.collapsed ? 'none' : 'block';
     panel.appendChild(body);
     document.body.appendChild(panel);
-    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, body: body };
+    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, body: body, autoBtn: autoBtn, intervalBtns: intervalBtns, refreshLogEl: refreshLogEl };
+    refreshAutoControls();
+  }
+
+  function refreshAutoControls() {
+    if (!panelEls) return;
+    if (panelEls.autoBtn) {
+      panelEls.autoBtn.textContent = settings.autoRefresh ? 'Auto-refresh: ON' : 'Auto-refresh: OFF';
+    }
+    [5, 10, 15].forEach(function (mins) {
+      var b = panelEls.intervalBtns && panelEls.intervalBtns[mins];
+      if (!b) return;
+      var active = normalizeRefreshIntervalMin(settings.refreshIntervalMin) === mins;
+      b.className = active ? 'xfc-on' : 'xfc-ghost';
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
   }
 
   function updatePanel() {
@@ -695,10 +990,33 @@
     r.queued.textContent = String(state.queue.length);
     r.last.textContent = state.lastCaptureAt ? fmtTime(state.lastCaptureAt) + ' (' + (state.lastCaptureSource || '') + ')' : '-';
     r.collector.textContent = state.collectorStatus;
+    if (r.autoRefresh) {
+      r.autoRefresh.textContent = !settings.autoRefresh ? 'OFF' : (state.stopped ? 'stopped (6h hidden)' : 'ON · ' + settings.refreshIntervalMin + ' min');
+    }
+    if (r.lastRefresh) r.lastRefresh.textContent = state.lastReloadAt ? fmtTime(state.lastReloadAt) : '-';
+    if (r.nextRefresh) {
+      r.nextRefresh.textContent = !settings.autoRefresh ? 'off' : (state.stopped ? 'stopped' : (state.nextReloadAt ? fmtTime(state.nextReloadAt) : '-'));
+    }
+    if (r.visibility) r.visibility.textContent = isHiddenDoc() ? 'hidden' : 'visible';
+    if (panelEls.refreshLogEl && state.lastRefreshLog) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
+    refreshAutoControls();
   }
 
   function init() {
     createPanel();
+    updatePanel();
+    if (isHiddenDoc() && !state.hiddenSinceAt) {
+      state.hiddenSinceAt = Date.now();
+      gmSet('hiddenSinceAt', state.hiddenSinceAt);
+    }
+    state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+    state.refreshTimer = setInterval(checkAutoRefresh, REFRESH_TICK_MS);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!state.lastRefreshLog) {
+      setRefreshLog(settings.autoRefresh
+        ? 'Auto-refresh on (' + settings.refreshIntervalMin + ' min hidden ±2 min jitter, 5 min visible); minimized is best-effort, not guaranteed'
+        : 'Auto-refresh off');
+    }
     updatePanel();
     state.domTimer = setInterval(scanDom, 10000);
     scheduleFlush(2000);

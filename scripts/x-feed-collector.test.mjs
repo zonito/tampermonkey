@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, MAX_BATCH, RETRY_DELAYS_MS, isSearchTimelineRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, parseTimelineJson, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, MAX_BATCH, RETRY_DELAYS_MS, isSearchTimelineRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, parseTimelineJson, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,8 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.1.0, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.1\.0/);
+test('header: search pages only, v0.2.0, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.2\.0/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -207,7 +207,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.1.0');
+  assert.equal(payload.version, '0.2.0');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -272,4 +272,179 @@ test('interception patches the page window via unsafeWindow, not the sandbox', (
   assert.match(src, /host\.XMLHttpRequest/);
   assert.doesNotMatch(src, /window\.fetch\s*=/);
   assert.doesNotMatch(src, /XMLHttpRequest\.prototype\.(open|send)\s*=/);
+});
+
+// --- Auto-refresh (v0.2.0): synthetic timestamps only, no browser. ---
+
+test('refresh interval: choices 5/10/15 normalize, anything else falls back to 10', () => {
+  assert.deepEqual(P.REFRESH_INTERVALS_MIN, [5, 10, 15]);
+  assert.equal(P.DEFAULT_REFRESH_INTERVAL_MIN, 10);
+  assert.equal(P.normalizeRefreshIntervalMin(5), 5);
+  assert.equal(P.normalizeRefreshIntervalMin(10), 10);
+  assert.equal(P.normalizeRefreshIntervalMin(15), 15);
+  assert.equal(P.normalizeRefreshIntervalMin('15'), 15);
+  assert.equal(P.normalizeRefreshIntervalMin(7), 10);
+  assert.equal(P.normalizeRefreshIntervalMin(0), 10);
+  assert.equal(P.normalizeRefreshIntervalMin(null), 10);
+  assert.equal(P.normalizeRefreshIntervalMin(undefined), 10);
+  assert.equal(P.normalizeRefreshIntervalMin('junk'), 10);
+});
+
+test('refresh interval resolution: visible is fixed 5 min, hidden is chosen ±2 min jitter', () => {
+  const rand0 = () => 0;
+  const randHalf = () => 0.5;
+  const rand1 = () => 1;
+  // Visible: always 5 minutes, whatever the choice or jitter draw.
+  assert.equal(P.resolveRefreshIntervalMs(10, false, rand0), 5 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(15, false, rand1), 5 * 60 * 1000);
+  assert.equal(P.VISIBLE_REFRESH_MS, 300000);
+  // Hidden: base plus jitter mapped from [0,1] to [-2min, +2min].
+  assert.equal(P.resolveRefreshIntervalMs(10, true, randHalf), 10 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(10, true, rand0), 8 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(10, true, rand1), 12 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(5, true, rand0), 3 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(15, true, rand1), 17 * 60 * 1000);
+  assert.equal(P.resolveRefreshIntervalMs(99, true, randHalf), 10 * 60 * 1000, 'bad choice normalizes to the 10 min default');
+  // Every draw stays within base ±2 min and never below one minute.
+  for (let r = 0; r <= 1.0001; r += 0.05) {
+    const ms = P.resolveRefreshIntervalMs(5, true, () => r);
+    assert.ok(ms >= 3 * 60 * 1000 && ms <= 7 * 60 * 1000, 'hidden 5 min stays within ±2 min at rand ' + r);
+    assert.ok(ms >= 60000);
+  }
+});
+
+test('timestamp deadline survives a 60s throttle gap that loses a tick-counting schedule', () => {
+  // Deadline model (what the script does): nextReloadAt is a wall-clock
+  // timestamp; the first tick at or after it fires, however late.
+  const t0 = 1000000000000;
+  const next = P.computeNextReloadAt(t0, 5, true, () => 0.5);
+  assert.equal(next, t0 + 300000, 'hidden 5 min with neutral jitter');
+  assert.equal(P.isReloadDue(next - 1, next), false);
+  assert.equal(P.isReloadDue(next, next), true);
+  assert.equal(P.isReloadDue(null, next), false);
+  assert.equal(P.isReloadDue(t0, null), false);
+
+  // Simulate 10s ticks with a 60s silence straddling the deadline
+  // (Chrome intensive throttling checks hidden timers ~once a minute).
+  const tickTimes = [];
+  for (let t = t0; t <= t0 + 60000; t += 10000) tickTimes.push(t);
+  tickTimes.push(t0 + 360000); // first tick after the gap, 60s past the deadline
+  let deadlineFiredAt = null;
+  for (const t of tickTimes) {
+    if (deadlineFiredAt === null && P.isReloadDue(t, next)) deadlineFiredAt = t;
+  }
+  assert.equal(deadlineFiredAt, t0 + 360000, 'deadline fires on the first tick after the gap, at most ~1 min late');
+
+  // Tick-counting model (what the script must NOT do): it needs
+  // 300s / 10s = 30 ticks. The gap delivers only 8 ticks by t0+360s,
+  // so the reload is lost until 22 more ticks eventually arrive.
+  const ticksNeeded = 30;
+  let tickCount = 0;
+  let tickModelFired = false;
+  for (const t of tickTimes) {
+    tickCount += 1;
+    if (tickCount >= ticksNeeded) tickModelFired = true;
+  }
+  assert.equal(tickCount, 8);
+  assert.equal(tickModelFired, false, 'tick counting has not fired after the same gap: the deadline model wins');
+
+  // No catch-up burst: after firing once, the next deadline is a full
+  // interval ahead, so exactly one reload happens per interval.
+  const following = P.computeNextReloadAt(deadlineFiredAt, 5, true, () => 0.5);
+  assert.equal(P.isReloadDue(deadlineFiredAt, following), false, 'no immediate second reload after a late fire');
+  assert.equal(P.isReloadDue(following, following), true);
+});
+
+test('reload gate: paused, typing, composer/modal, off and stopped each block with a reason', () => {
+  const clear = { autoRefreshOn: true, paused: false, stopped: false, typing: false, composerOpen: false };
+  assert.deepEqual(P.evaluateReloadGate(clear), { allow: true, reason: '' });
+  assert.deepEqual(P.evaluateReloadGate({ ...clear, paused: true }), { allow: false, reason: 'paused' });
+  assert.deepEqual(P.evaluateReloadGate({ ...clear, typing: true }), { allow: false, reason: 'typing' });
+  assert.deepEqual(P.evaluateReloadGate({ ...clear, composerOpen: true }), { allow: false, reason: 'composer or modal open' });
+  assert.deepEqual(P.evaluateReloadGate({ ...clear, autoRefreshOn: false }), { allow: false, reason: 'auto-refresh off' });
+  assert.deepEqual(
+    P.evaluateReloadGate({ ...clear, stopped: true }),
+    { allow: false, reason: 'auto-refresh stopped after 6h hidden, reopen the tab to resume' }
+  );
+  // Priority: off beats stopped beats paused beats typing beats composer.
+  assert.equal(P.evaluateReloadGate({ autoRefreshOn: false, stopped: true, paused: true, typing: true, composerOpen: true }).reason, 'auto-refresh off');
+  assert.equal(P.evaluateReloadGate({ ...clear, stopped: true, paused: true, typing: true }).reason, 'auto-refresh stopped after 6h hidden, reopen the tab to resume');
+  assert.equal(P.evaluateReloadGate({ ...clear, paused: true, typing: true, composerOpen: true }).reason, 'paused');
+  assert.equal(P.evaluateReloadGate({ ...clear, typing: true, composerOpen: true }).reason, 'typing');
+  assert.deepEqual(P.evaluateReloadGate(null), { allow: false, reason: 'auto-refresh off' });
+});
+
+test('6h stop: only after 6h continuously hidden with no capture in that window', () => {
+  const H = P.SIX_HOURS_MS;
+  assert.equal(H, 6 * 60 * 60 * 1000);
+  const t0 = 2000000000000;
+  assert.equal(P.shouldStopAfterHidden(t0 + H, t0, null), true, 'exactly 6h hidden, never captured');
+  assert.equal(P.shouldStopAfterHidden(t0 + H - 1, t0, null), false, 'just under 6h hidden');
+  assert.equal(P.shouldStopAfterHidden(t0 + 2 * H, t0, t0 + 2 * H - 3600000), false, 'capture 1h ago keeps it alive');
+  assert.equal(P.shouldStopAfterHidden(t0 + 2 * H, t0, t0), true, 'last capture was at hide time, 12h ago');
+  assert.equal(P.shouldStopAfterHidden(t0 + 2 * H, null, null), false, 'no hidden-since stamp means not hidden');
+  assert.equal(P.shouldStopAfterHidden(t0 + 2 * H, 0, null), false, 'falsy hidden-since is treated as visible/unknown');
+});
+
+test('pre-reload flush semantics: unacked queue survives, acked ids leave (dedupe across reload)', () => {
+  // Models the reload contract with pure queue helpers: if the collector
+  // is unreachable the flush acks nothing and the persisted queue keeps
+  // every tweet; after the reload the same ids dedupe instead of
+  // re-sending. No browser or network involved.
+  const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
+  const unique = P.dedupeNew(parsed.tweets, new Set());
+  let queue = [];
+  queue = P.enqueueTweets(queue, unique);
+  assert.equal(queue.length, 3);
+  // Unreachable collector: no ack, queue intact across the simulated reload.
+  const afterFailedFlush = P.ackSent(queue, []);
+  assert.equal(afterFailedFlush.length, 3);
+  // After reload the feed replays the same tweets; dedupe by id plus
+  // queue membership means nothing is enqueued or sent twice.
+  const replayed = P.dedupeNew(P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS').tweets, new Set(unique.map((t) => t.id)));
+  assert.equal(replayed.length, 0);
+  queue = P.enqueueTweets(queue, replayed);
+  assert.equal(queue.length, 3);
+  // Reachable collector before reload: ack removes exactly the sent ids.
+  assert.equal(P.ackSent(queue, unique.map((t) => t.id)).length, 0);
+});
+
+test('auto-refresh wiring: setInterval deadline tick, hidden allowed, persisted toggle/interval/clocks', () => {
+  // One plain setInterval driving a timestamp deadline; never a chained
+  // countdown for reloads and never tick counting.
+  assert.match(src, /setInterval\(checkAutoRefresh, REFRESH_TICK_MS\)/);
+  assert.match(src, /isReloadDue\(now, state\.nextReloadAt\)/);
+  assert.doesNotMatch(src, /tickCount|ticksUntilReload|reloadCountdown/);
+  // Reloads are allowed while hidden (the corrected background mode):
+  // the gate has no visibility input that could block a hidden reload.
+  assert.match(src, /document\.visibilityState === 'hidden'/);
+  assert.match(src, /addEventListener\('visibilitychange', onVisibilityChange\)/);
+  assert.match(src, /window\.location\.reload\(\)/);
+  // Defaults: ON at 10 minutes, both persisted in GM storage.
+  assert.match(src, /autoRefresh: gmGet\('autoRefresh', true\)/);
+  assert.match(src, /refreshIntervalMin: normalizeRefreshIntervalMin\(gmGet\('refreshIntervalMin', DEFAULT_REFRESH_INTERVAL_MIN\)\)/);
+  assert.match(src, /gmSet\('autoRefresh', settings\.autoRefresh\)/);
+  assert.match(src, /gmSet\('refreshIntervalMin', settings\.refreshIntervalMin\)/);
+  // Clocks persist across reloads so the 6h hidden rule is continuous.
+  assert.match(src, /gmGet\('hiddenSinceAt', null\)/);
+  assert.match(src, /gmSet\('hiddenSinceAt', now\)/);
+  assert.match(src, /gmGet\('lastReloadAt', null\)/);
+  assert.match(src, /gmSet\('lastReloadAt', now\)/);
+  assert.match(src, /gmSet\('lastCaptureAtMs', state\.lastCaptureAtMs\)/);
+  // Gate inputs come from the real page state.
+  assert.match(src, /typing: isUserTyping\(\)/);
+  assert.match(src, /composerOpen: isComposerOrModalOpen\(\)/);
+  assert.match(src, /activeElement/);
+  assert.match(src, /\[role="dialog"\]/);
+  // A flush is attempted before reloading; the queue persists either way.
+  assert.match(src, /attemptFlushBeforeReload\(\)\.then/);
+  assert.match(src, /persistQueue\(\);/);
+  // Panel surface: toggle, interval choice, last/next refresh, visibility, log line.
+  assert.match(src, /Auto-refresh: ON/);
+  assert.match(src, /'Auto-refresh', 'autoRefresh'/);
+  assert.match(src, /'Next refresh', 'nextRefresh'/);
+  assert.match(src, /'Visibility', 'visibility'/);
+  assert.match(src, /best-effort, not guaranteed/);
+  // The exact 6h stop wording.
+  assert.match(src, /auto-refresh stopped after 6h hidden, reopen the tab to resume/);
 });

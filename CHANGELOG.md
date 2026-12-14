@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-14 (v0.2.0)
+
+- X Feed Collector auto-refresh (AH-2167): the $CBRS/$NBIS search page now
+  reloads itself on a timestamp deadline (one non-chained `setInterval`
+  tick compares `Date.now()` with `nextReloadAt`; never chained
+  `setTimeout`, never tick counting, so Chrome's hidden-timer throttling
+  delays a reload by at most about a minute and never loses it; at most
+  one reload per interval, no catch-up burst). Reloads are allowed while
+  hidden/minimized — the earlier visible-only draft cannot run minimized
+  because a minimized window is a hidden document. Panel toggle
+  Auto-refresh ON/OFF (default ON) and interval choice 5/10/15 min
+  (default 10), persisted in GM storage: hidden cadence is the choice
+  plus/minus 2 min jitter, visible cadence is fixed 5 min. A reload fires
+  only when not Paused, nobody is typing in a focused text field, and no
+  composer/modal is open; every reload and skip reason is logged in the
+  panel (last/next refresh, visible/hidden, last event). Before reloading
+  the script attempts one queue flush; an unreachable collector leaves the
+  persisted GM queue intact and tweet-id dedupe prevents re-sends. After
+  6h continuously hidden with no capture, auto-refresh stops ("auto-refresh
+  stopped after 6h hidden, reopen the tab to resume") and resumes on
+  visibility; hidden/capture clocks persist across reloads. Minimized
+  running is best-effort, not guaranteed (timer throttling, Memory Saver
+  discard, possibly X pausing its own polling): keep a window corner
+  visible or move capture server-side (AH-2160) for reliability; the
+  rejected "new posts" button-click is kept only as a fallback. Owner
+  setup steps (pin tab, keep x.com active in Chrome Performance settings,
+  Energy Saver off, keep Chrome running) and Zonito's minimized manual
+  test plan are in `scripts/X-FEED-COLLECTOR.md`. Tests: 21 synthetic node
+  tests (7 new auto-refresh cases: 60s-gap deadline vs tick counting,
+  jitter bounds, gating, 6h stop, flush semantics, persistence guards)
+  plus a stubbed-runtime probe of the browser wiring; no live X test was
+  run from the VM.
+
 ## 2026-12-14 (v0.1.0)
 
 - Add X Feed Collector (`scripts/x-feed-collector.user.js`) v0.1.0: read-only

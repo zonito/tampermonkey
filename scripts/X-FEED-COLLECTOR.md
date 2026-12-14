@@ -17,7 +17,14 @@ explicitly not in this script.
   (5s, 15s, 30s, 60s, 120s, then 120s). A failed send never drops a tweet.
 - Shows a small panel (bottom right): query, watched yes/no, captured,
   sent, queued, last capture time and source, collector status, collector
-  URL setting, Download JSON button, Pause/Resume.
+  URL setting, Download JSON button, Pause/Resume, plus auto-refresh
+  state (on/off and interval, last refresh, next refresh, visible/hidden
+  and the last refresh/skip log line).
+- Auto-refresh (v0.2.0, default ON at 10 minutes): reloads the search
+  page on a timestamp deadline so the feed keeps capturing while the
+  window is minimized or in the background. Minimized running is
+  best-effort, not guaranteed; see "Auto-refresh and background tabs"
+  below before relying on it.
 - Works standalone with no collector: capture, panel and Download JSON all
   work when nothing is listening on the collector URL.
 
@@ -53,6 +60,33 @@ here. Run it in your own browser:
 5. Start a collector (see below) and reload the search page: the restored
    queue drains, Sent rises, Queued falls to 0, Collector shows `ok`.
 
+## Manual test: auto-refresh minimized (Zonito)
+
+No live X test has been run from the build VM (there is no logged-in X
+session there); the node tests below are synthetic only. Run this in
+your own browser and report the actual intervals observed:
+
+1. Install from the raw URL:
+   `https://raw.githubusercontent.com/zonito/tampermonkey/main/scripts/x-feed-collector.user.js`
+2. Do the owner setup steps above (pin the tab, keep `x.com` active in
+   Chrome Performance settings, Energy Saver off, Chrome stays open).
+3. Open the `$CBRS OR $NBIS` live search
+   (`https://x.com/search?q=%24CBRS%20OR%20%24NBIS&f=live`) and confirm
+   the panel shows Auto-refresh ON at 10 min.
+4. Minimize the window for 15 minutes. Return and check: the panel
+   reload log shows a reload while hidden (Visibility row / log line),
+   Last refresh advanced, and Captured grew (or stayed flat only if the
+   feed itself was quiet, which the log timestamps help separate).
+5. Minimize for 2 hours. Return and check again. Note the actual
+   intervals between the logged reloads: expect roughly 10 minutes
+   plus/minus 2 minutes of jitter, each possibly delayed by up to
+   about a minute of timer throttling. Report what you actually
+   observed, including any gap where Memory Saver discarded the tab
+   (the page will simply have reloaded on return).
+6. If reload proves flaky in this test, say so: the fallback on the
+   table is clicking X's "new posts" button instead (see above), not a
+   silent retry of the same design.
+
 ## Collector
 
 Default: `http://127.0.0.1:8765/v1/x-feed` (local only). Change it in the
@@ -61,7 +95,7 @@ panel and press Save URL. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -139,6 +173,81 @@ time from the DOM. Rows from this path are tagged `source: "dom"` and are
 only added when the GraphQL path has not already seen the id. Counts are
 null on DOM rows.
 
+## Auto-refresh and background tabs
+
+Correction (owner plan, 14 Dec 2026): the first draft of this design
+refreshed only while the tab was visible. That does not run minimized,
+because a minimized window is a hidden document
+(`document.visibilityState` is `hidden`). The shipped mode therefore
+allows reloads while hidden. Do not revive the visible-only variant: it
+cannot do the job it was filed for.
+
+Verified Chrome behaviour (Chrome 88+ timer throttling; Jake Archibald,
+MDN, Chrome docs, checked 14 Dec 2026):
+
+- Hidden under 5 minutes: timers are checked about once per second.
+- Hidden 5+ minutes, chained timer, silent for 30 seconds, no WebRTC:
+  intensive throttling checks timers about once per minute.
+- `requestAnimationFrame` stops completely while hidden.
+- Screen Wake Lock is released when the document becomes inactive, so
+  no wake lock can keep a minimized tab running.
+- Memory Saver can discard a hidden tab under memory pressure; on
+  return the page reloads. A Tampermonkey userscript cannot change any
+  of this; these are browser behaviours.
+- X itself may also pause its own polling when hidden (unverified);
+  treat as a risk, not a fact.
+
+How the script copes, within those limits:
+
+- One plain `setInterval` tick (15s) compares `Date.now()` against a
+  `nextReloadAt` timestamp deadline. It never chains `setTimeout` for
+  reloads and never counts ticks, so throttling delays a reload by at
+  most about a minute and never loses it. At most one reload per
+  interval: no catch-up burst after a long gap.
+- Cadence: 5 minutes fixed while visible. While hidden, the panel
+  choice (5 / 10 / 15 minutes, default 10, ON by default) plus
+  plus/minus 2 minutes of jitter. Toggle and choice persist in
+  Tampermonkey storage.
+- A reload fires only when auto-refresh is on, the collector is not
+  Paused, no text field is focused (nobody is typing, panel URL field
+  included), and no composer or modal is open. Every reload and every
+  skip (with its reason) is logged in the panel: last refresh time,
+  next refresh time, hidden/visible state, and the last event line.
+- Before reloading, the script attempts one queue flush to the
+  collector. If the collector is unreachable the queue simply stays in
+  Tampermonkey storage across the reload (as in v0.1.0) and tweet-id
+  dedupe means the reload never re-sends a tweet.
+- After 6 hours continuously hidden with no capture, auto-refresh
+  stops and the panel logs "auto-refresh stopped after 6h hidden,
+  reopen the tab to resume". The hidden/capture clocks persist across
+  reloads, so a hidden reload cannot reset them. Bringing the tab back
+  to visible resumes auto-refresh.
+
+Minimized is best-effort, not guaranteed. The script makes no claim
+that a minimized tab refreshes at a fixed cadence: Chrome may check
+timers only about once a minute, Memory Saver may discard the tab, and
+X may pause its own polling while hidden. The reliable options are:
+
+1. Keep the window un-minimized with a corner visible (the document
+   stays `visible`, timers run at normal speed), or
+2. Move capture server-side to Varuna later (AH-2160 ingest plus a
+   server-side poller, no browser needed).
+
+Alternative considered and rejected as primary: clicking X's own "new
+posts" button instead of a full reload. Rejected because the button
+only appears when X notices new posts, which itself may pause when
+hidden, and it does not reset a stale timeline. A full reload is
+deterministic. Note the button-click only as a fallback if reload
+proves flaky in the manual test below.
+
+Owner setup (manual; the script cannot set any of these):
+
+1. Pin the x.com tab.
+2. Chrome Settings > Performance > Always keep these sites active >
+   add `x.com` (prevents Memory Saver from discarding the tab).
+3. Turn Energy Saver off when unplugged.
+4. Keep Chrome running; do not quit it while capture is wanted.
+
 ## Research notes: verified vs unverified
 
 Verified from live public sources, Dec 2026:
@@ -168,7 +277,14 @@ Still unverified (no logged-in X session on this VM):
 
 ## Known limits
 
-- The tab must be open and logged in to X. No tab, no feed.
+- The tab must be open and logged in to X. No tab, no feed. A minimized
+  or background tab keeps auto-refreshing on a best-effort basis only:
+  Chrome throttles hidden timers to about once a minute after 5+
+  minutes hidden, Memory Saver may still discard the tab under memory
+  pressure (the owner setup steps reduce but cannot remove this), and
+  X may pause its own polling while hidden (unverified risk). No fixed
+  cadence is promised while minimized; keep a corner of the window
+  visible, or capture server-side later (AH-2160), for reliable capture.
 - X search is not real time: new tweets arrive as the page polls and as you
   scroll. Expect seconds to a minute of lag, not milliseconds.
 - X can change its GraphQL shape or DOM markup without notice. The script
@@ -181,8 +297,17 @@ Still unverified (no logged-in X session on this VM):
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 14 tests, synthetic
-fixtures only (invented ids, handles and text). Covers GraphQL parsing
+`node --test scripts/x-feed-collector.test.mjs` — 21 tests, synthetic
+fixtures only (invented ids, handles and text; synthetic timestamps for
+auto-refresh, no real X HTML, no credentials). Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
 enqueue/ack, retry backoff, payload shape, query watching, malformed
-payloads and the DOM fallback with stub elements.
+payloads, the DOM fallback with stub elements, and (v0.2.0) the
+auto-refresh deadline surviving a simulated 60-second throttle gap that
+loses a tick-counting schedule, hidden jitter bounds, reload gating
+(paused / typing / composer-or-modal / 6h stop), pre-reload flush queue
+semantics, and source guards for the persisted toggle, interval choice
+and clocks. The browser wiring (panel toggle, visibility handling,
+flush-then-reload) was additionally exercised with a stubbed-runtime
+probe outside the committed suite; the live minimized test above is
+still Zonito's to run.
