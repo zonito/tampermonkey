@@ -119,8 +119,10 @@ Notes:
 
 ## How capture works
 
-Primary: the script wraps `window.fetch` and `XMLHttpRequest` at
-`document-start` and watches for the X `SearchTimeline` GraphQL operation
+Primary: the script wraps the page's own `fetch` and `XMLHttpRequest`
+(via `unsafeWindow` — patching the Tampermonkey sandbox window would
+never see the page's requests) at `document-start` and watches for the
+X `SearchTimeline` GraphQL operation
 (the request the search page itself makes). It clones the response, parses
 the timeline JSON, and extracts tweets. It never replays the request and
 never hardcodes the GraphQL queryId hash: X rotates that hash, so the
@@ -179,7 +181,7 @@ Still unverified (no logged-in X session on this VM):
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 13 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 14 tests, synthetic
 fixtures only (invented ids, handles and text). Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
 enqueue/ack, retry backoff, payload shape, query watching, malformed

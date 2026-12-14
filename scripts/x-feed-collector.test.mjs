@@ -262,3 +262,14 @@ test('DOM fallback extracts id, handle, text and time from a stub article', () =
   assert.equal(t.source, 'dom');
   assert.equal(P.extractDomTweet({ querySelector: () => null }, '$CBRS'), null, 'no status link means no tweet');
 });
+
+test('interception patches the page window via unsafeWindow, not the sandbox', () => {
+  // Tampermonkey sandbox window.fetch patching never sees page requests;
+  // the hook must target unsafeWindow (with a window fallback).
+  assert.match(src, /@grant\s+unsafeWindow/);
+  assert.match(src, /typeof unsafeWindow !== 'undefined'/);
+  assert.match(src, /host\.fetch\s*=/);
+  assert.match(src, /host\.XMLHttpRequest/);
+  assert.doesNotMatch(src, /window\.fetch\s*=/);
+  assert.doesNotMatch(src, /XMLHttpRequest\.prototype\.(open|send)\s*=/);
+});

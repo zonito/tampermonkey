@@ -11,6 +11,7 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
 // @connect      127.0.0.1
 // @connect      localhost
 // ==/UserScript==
@@ -442,12 +443,19 @@
   }
 
   function installInterceptors() {
-    // fetch: X calls SearchTimeline over fetch on the search page. Clone
-    // the response so the page still gets its own copy untouched.
+    // Tampermonkey userscripts run in a sandbox, so patching the sandbox
+    // window.fetch never sees the page's own requests. Patch the page
+    // window (unsafeWindow) instead, falling back to window when that
+    // grant is unavailable. X calls SearchTimeline over fetch on the
+    // search page; clone the response so the page keeps its own copy.
+    var host = window;
+    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) host = unsafeWindow; } catch (e) { /* window fallback */ }
+    if (host.__xfcHooked) return;
+    host.__xfcHooked = true;
     try {
-      var origFetch = window.fetch;
+      var origFetch = host.fetch;
       if (origFetch) {
-        window.fetch = function (input, init) {
+        host.fetch = function (input, init) {
           var url = '';
           try { url = typeof input === 'string' ? input : (input && input.url) || ''; } catch (e) { url = ''; }
           var bodyText = '';
@@ -467,13 +475,15 @@
 
     // XHR: same interception for older XHR-based timeline loads.
     try {
-      var origOpen = XMLHttpRequest.prototype.open;
-      var origSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
+      var proto = host.XMLHttpRequest && host.XMLHttpRequest.prototype;
+      if (!proto) throw new Error('no page XMLHttpRequest');
+      var origOpen = proto.open;
+      var origSend = proto.send;
+      proto.open = function (method, url) {
         try { this.__xfcUrl = String(url || ''); } catch (e) { this.__xfcUrl = ''; }
         return origOpen.apply(this, arguments);
       };
-      XMLHttpRequest.prototype.send = function (body) {
+      proto.send = function (body) {
         var xhr = this;
         var bodyText = '';
         try { bodyText = typeof body === 'string' ? body : ''; } catch (e) { bodyText = ''; }

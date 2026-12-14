@@ -12,6 +12,11 @@
   (synthetic fixtures only, 13 tests); live X test still to run by Zonito,
   steps in `scripts/X-FEED-COLLECTOR.md`. Phase 2 (Jev/Clef-2 filtering,
   validation, Memos) explicitly out of scope.
+- Follow-up same day: the fetch/XHR hook now patches the page window via
+  `unsafeWindow` (new `@grant`) instead of the Tampermonkey sandbox window,
+  which never sees the page's own requests; verified with a stubbed-runtime
+  probe (page fetch intercepted, captured via GraphQL, POSTed) plus a
+  source-guard test (14 tests total).
 
 ## 2026-10-23 (v0.11.0)
 
