@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, MAX_BATCH, RETRY_DELAYS_MS, isSearchTimelineRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, parseTimelineJson, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, isSearchTimelineRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, parseTimelineJson, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,8 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.2.0, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.2\.0/);
+test('header: search pages only, v0.3.0, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.0/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -207,7 +207,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.2.0');
+  assert.equal(payload.version, '0.3.0');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -274,7 +274,7 @@ test('interception patches the page window via unsafeWindow, not the sandbox', (
   assert.doesNotMatch(src, /XMLHttpRequest\.prototype\.(open|send)\s*=/);
 });
 
-// --- Auto-refresh (v0.2.0): synthetic timestamps only, no browser. ---
+// --- Auto-refresh (v0.2.0, rotation AH-2168): synthetic timestamps only, no browser. ---
 
 test('refresh interval: choices 5/10/15 normalize, anything else falls back to 10', () => {
   assert.deepEqual(P.REFRESH_INTERVALS_MIN, [5, 10, 15]);
@@ -447,4 +447,96 @@ test('auto-refresh wiring: setInterval deadline tick, hidden allowed, persisted 
   assert.match(src, /best-effort, not guaranteed/);
   // The exact 6h stop wording.
   assert.match(src, /auto-refresh stopped after 6h hidden, reopen the tab to resume/);
+});
+
+// --- Server-driven queries (AH-2168): synthetic tickers only, no browser. ---
+
+function syntheticConfig() {
+  return {
+    ok: true,
+    code: 200,
+    data: {
+      generated_at: '2026-12-15T07:00:00+00:00',
+      source: 'synthetic source label',
+      source_last_updated: '2026-12-14',
+      stale: false,
+      tickers: [
+        { ticker: 'AAAA', exposure_usd: 1234.5, accounts: ['synthetic profile'], via: 'both', catalyst: null },
+        { ticker: '$BBBB', exposure_usd: 10, accounts: [], via: 'options', catalyst: 'earnings 2026-12-20' },
+        { ticker: 'CCCC', exposure_usd: 5, accounts: [], via: 'shares', catalyst: null }
+      ],
+      chunks: ['$AAAA OR $BBBB', '$CCCC'],
+      chunk_count: 2,
+      max_tickers_per_query: 8,
+      ttl_seconds: 900
+    }
+  };
+}
+
+test('server queries: envelope and raw shapes parse, tickers sanitized', () => {
+  const fromEnvelope = P.parseSearchQueryConfig(syntheticConfig());
+  assert.deepEqual(fromEnvelope.chunks, ['$AAAA OR $BBBB', '$CCCC']);
+  assert.equal(fromEnvelope.generatedAt, '2026-12-15T07:00:00+00:00');
+  assert.equal(fromEnvelope.source, 'synthetic source label');
+  assert.equal(fromEnvelope.stale, false);
+  assert.equal(fromEnvelope.tickers.length, 3);
+  assert.equal(fromEnvelope.tickers[1].ticker, 'BBBB');
+  assert.equal(fromEnvelope.tickers[1].exposureUsd, 10);
+  const raw = P.parseSearchQueryConfig(syntheticConfig().data);
+  assert.deepEqual(raw.chunks, fromEnvelope.chunks);
+  assert.equal(P.tickerCountOf(raw), 3);
+});
+
+test('server queries: invalid or empty chunks parse to null (keep last known)', () => {
+  assert.equal(P.parseSearchQueryConfig(null), null);
+  assert.equal(P.parseSearchQueryConfig({}), null);
+  assert.equal(P.parseSearchQueryConfig({ data: { chunks: [] } }), null);
+  assert.equal(P.parseSearchQueryConfig({ data: { chunks: ['  ', ''] } }), null);
+  assert.equal(P.parseSearchQueryConfig('garbage'), null);
+});
+
+test('server queries: stale flag passes through', () => {
+  const cfg = syntheticConfig();
+  cfg.data.stale = true;
+  assert.equal(P.parseSearchQueryConfig(cfg).stale, true);
+});
+
+test('server queries: defaults are loopback Varuna, 15-minute fetch', () => {
+  assert.equal(P.DEFAULT_QUERIES_URL, 'http://127.0.0.1:8400/v1/vendors/x/search-queries');
+  assert.equal(P.QUERIES_FETCH_MS, 15 * 60 * 1000);
+  assert.deepEqual(P.DEFAULT_QUERIES, ['$CBRS OR $NBIS']);
+});
+
+test('server queries: rotation index, exact chunk match, search URL', () => {
+  const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
+  assert.equal(P.chunkIndexForQuery('$CCCC', chunks), 1);
+  assert.equal(P.chunkIndexForQuery('$ZZZZ', chunks), -1);
+  assert.equal(P.chunkIndexForQuery('', chunks), -1);
+  assert.equal(P.nextChunkIndex(0, 3), 1);
+  assert.equal(P.nextChunkIndex(2, 3), 0);
+  assert.equal(P.nextChunkIndex(-1, 3), 0);
+  assert.equal(P.nextChunkIndex(0, 0), 0);
+  assert.equal(P.buildSearchUrl('$AAAA OR $BBBB'), 'https://x.com/search?q=%24AAAA%20OR%20%24BBBB&f=live');
+});
+
+test('server queries: equality drives change detection', () => {
+  assert.equal(P.queriesEqual(['$AAAA'], ['$AAAA']), true);
+  assert.equal(P.queriesEqual(['$AAAA'], ['$BBBB']), false);
+  assert.equal(P.queriesEqual(null, []), true);
+});
+
+test('server queries wiring: fetch on load + interval, fallback never clears, panel rows', () => {
+  assert.match(src, /@connect\s+127\.0\.0\.1/);
+  assert.match(src, /fetchServerQueries\(\);/);
+  assert.match(src, /setInterval\(fetchServerQueries, QUERIES_FETCH_MS\)/);
+  assert.match(src, /GM_xmlhttpRequest/);
+  assert.match(src, /keeping last known queries \(stale\)/);
+  assert.match(src, /'Server query', 'serverQuery'/);
+  assert.match(src, /'Queries fetched', 'queriesFetched'/);
+  assert.match(src, /'Query source', 'queriesSource'/);
+  assert.match(src, /'Generated', 'queriesGenerated'/);
+  assert.match(src, /'Tickers', 'tickers'/);
+  assert.match(src, /flushAllBeforeNavigate/);
+  assert.match(src, /buildSearchUrl\(query\)/);
+  assert.match(src, /nextChunkIndex\(idx, chunks\.length\)/);
 });

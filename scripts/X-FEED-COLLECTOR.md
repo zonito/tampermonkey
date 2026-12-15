@@ -15,7 +15,9 @@ explicitly not in this script.
 - Dedupes by tweet id: the same tweet is never sent twice in one session.
 - Queues unsent tweets in Tampermonkey storage and retries with backoff
   (5s, 15s, 30s, 60s, 120s, then 120s). A failed send never drops a tweet.
-- Shows a small panel (bottom right): query, watched yes/no, captured,
+- Shows a small panel (bottom right): query, server query and chunk
+  i/n, watched yes/no, queries fetched time with stale flag, query
+  source, generated time, ticker count, captured,
   sent, queued, last capture time and source, collector status, collector
   URL setting, Download JSON button, Pause/Resume, plus auto-refresh
   state (on/off and interval, last refresh, next refresh, visible/hidden
@@ -25,6 +27,12 @@ explicitly not in this script.
   window is minimized or in the background. Minimized running is
   best-effort, not guaranteed; see "Auto-refresh and background tabs"
   below before relying on it.
+- Server-driven watchlist queries (v0.3.0, AH-2168): fetches cashtag
+  chunks from Varuna (`GET /v1/vendors/x/search-queries`, default
+  `http://127.0.0.1:8400/...`) on load and every 15 minutes, watches
+  the tickers actually owned (shares plus open option underlyings,
+  derived server-side from Kubera), and rotates one chunk per refresh
+  interval. See "Dynamic server queries" below.
 - Works standalone with no collector: capture, panel and Download JSON all
   work when nothing is listening on the collector URL.
 
@@ -86,6 +94,58 @@ your own browser and report the actual intervals observed:
 6. If reload proves flaky in this test, say so: the fallback on the
    table is clicking X's "new posts" button instead (see above), not a
    silent retry of the same design.
+
+
+## Dynamic server queries (AH-2168)
+
+The watched cashtags are no longer a hardcoded script constant. The
+**server** derives them live from the portfolio source of truth
+(Kubera metrics US Extended + Combined UK Taxables, the wheel summary,
+and recent transactions; open option underlyings count as owned), and
+serves priority-ordered chunks of at most 8 tickers at
+`GET /v1/vendors/x/search-queries` on the same route base and client
+allowlist as the ingest sink. The response carries cashtags and
+per-ticker exposures only: no account numbers, no balances, no
+personal data. No holding list is ever committed to this repo; queries
+arrive at runtime only, and tests use synthetic tickers.
+
+Behaviour:
+
+- Fetch on load and every 15 minutes (`GM_xmlhttpRequest`). The
+  Varuna host needs an `@connect` line before a non-localhost host can
+  be fetched; the default `127.0.0.1` is already connected. The panel
+  "Queries URL" setting overrides the default.
+- Fallback: if the server is unreachable, the last known chunks from
+  Tampermonkey storage stay active and the panel shows them as stale
+  with their fetched time. Only before the first ever successful fetch
+  does the script use its initial default `['$CBRS OR $NBIS']`. A fetch
+  failure never clears the query list.
+- Change handling: when the fetched chunks differ, the queue is
+  flushed first, then the tab navigates to the next chunk in rotation.
+  Queued tweets and deduped tweet ids survive the navigation. A tab on
+  an unrelated hand-typed search is not hijacked; typing or an open
+  composer defers the switch until the field clears.
+- Rotation: each auto-refresh interval advances to the next chunk in
+  priority order (highest priority first each cycle) instead of
+  reloading the same search. Every owned ticker sits in exactly one
+  chunk per cycle.
+- The AH-2166 deterministic pre-filter on the server reads this same
+  ticker set; the collector fetch and the pre-filter share one source.
+
+Manual test (Zonito, with Varuna running):
+
+1. Install v0.3.0 from the raw URL and confirm the panel shows a
+   `Server query` row with a multi-ticker chunk, `Chunk 1/n`, a
+   `Queries fetched` time with no stale flag, the Kubera source label,
+   a `Generated` time, and a ticker count.
+2. Stop or block Varuna (for example stop the service), wait past the
+   next 15-minute fetch, and confirm `Queries fetched` gains the stale
+   flag while the same server query keeps capturing.
+3. Start Varuna again; within 15 minutes the stale flag clears. If the
+   config changed meanwhile, the tab flushes then switches chunk on
+   its own; Queued/Sent counts carry over with no tweet sent twice.
+4. Leave the tab through one refresh interval and confirm the search
+   query rotates to the next chunk rather than reloading the same one.
 
 ## Collector
 

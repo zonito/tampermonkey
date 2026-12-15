@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.2.0
-// @description  Read-only collector for X search feeds ($CBRS, $NBIS): captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for a local collector, auto-refreshes the search page in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
+// @version      0.3.0
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for a local collector, auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,8 +30,14 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
+  var SCRIPT_VERSION = '0.3.0';
   var DEFAULT_COLLECTOR_URL = 'http://127.0.0.1:8765/v1/x-feed';
+  // Initial fallback ONLY, used before the first successful server fetch
+  // (AH-2168). Live queries always come from the server at runtime; no
+  // holding list is ever committed to this public repo.
   var DEFAULT_QUERIES = ['$CBRS OR $NBIS'];
+  var DEFAULT_QUERIES_URL = 'http://127.0.0.1:8400/v1/vendors/x/search-queries';
+  var QUERIES_FETCH_MS = 15 * 60 * 1000;
   var MAX_BATCH = 25;
   // Retry backoff in ms after consecutive send failures: 5s, 15s, 30s,
   // 60s, 120s, then 120s forever. Nothing is ever dropped for retrying.
@@ -317,7 +323,7 @@
   function buildCollectorPayload(tweets, meta) {
     return {
       source: 'x-feed-collector',
-      version: '0.2.0',
+      version: SCRIPT_VERSION,
       query: (meta && meta.query) || '',
       capturedAtISO: new Date().toISOString(),
       tweets: tweets || []
@@ -411,6 +417,93 @@
     return true;
   }
 
+  // ---- Server-driven search queries (AH-2168) ----
+  // Pure helpers for the Varuna GET /v1/vendors/x/search-queries config.
+  // The endpoint answers in the standard Varuna envelope ({ok, data}) or
+  // as the raw config object; both shapes parse here. An invalid or
+  // empty chunk list parses to null so callers keep the last known
+  // queries instead of watching nothing.
+  function parseSearchQueryConfig(payload) {
+    var data = (payload && payload.data && typeof payload.data === 'object') ? payload.data : payload;
+    if (!data || typeof data !== 'object') return null;
+    var rawChunks = data.chunks;
+    if (!Array.isArray(rawChunks) || !rawChunks.length) return null;
+    var chunks = [];
+    for (var i = 0; i < rawChunks.length; i++) {
+      var chunk = String(rawChunks[i] || '').trim();
+      if (chunk) chunks.push(chunk);
+    }
+    if (!chunks.length) return null;
+    var tickers = [];
+    var rawTickers = Array.isArray(data.tickers) ? data.tickers : [];
+    for (var j = 0; j < rawTickers.length; j++) {
+      var t = rawTickers[j] || {};
+      var name = String(t.ticker || '').trim().toUpperCase().replace(/^\$/, '');
+      if (!name) continue;
+      tickers.push({
+        ticker: name,
+        exposureUsd: (typeof t.exposure_usd === 'number') ? t.exposure_usd : null,
+        accounts: Array.isArray(t.accounts) ? t.accounts.map(String) : [],
+        via: t.via || null,
+        catalyst: t.catalyst || null
+      });
+    }
+    return {
+      chunks: chunks,
+      tickers: tickers,
+      generatedAt: data.generated_at || null,
+      source: data.source || null,
+      stale: !!data.stale,
+      chunkCount: chunks.length,
+      ttlSeconds: (typeof data.ttl_seconds === 'number') ? data.ttl_seconds : null
+    };
+  }
+
+  function queriesEqual(a, b) {
+    var left = a || [];
+    var right = b || [];
+    if (left.length !== right.length) return false;
+    for (var i = 0; i < left.length; i++) {
+      if (String(left[i]) !== String(right[i])) return false;
+    }
+    return true;
+  }
+
+  // Exact-match chunk index for a page query, or -1 when the page is not
+  // on one of the configured chunks.
+  function chunkIndexForQuery(q, chunks) {
+    var page = String(q || '').trim();
+    var list = chunks || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i]).trim() === page) return i;
+    }
+    return -1;
+  }
+
+  function nextChunkIndex(currentIndex, count) {
+    var n = Number(count) || 0;
+    if (n <= 0) return 0;
+    var i = Number(currentIndex);
+    if (!(i >= 0) || i >= n) return 0;
+    return (i + 1) % n;
+  }
+
+  function buildSearchUrl(query) {
+    return 'https://x.com/search?q=' + encodeURIComponent(String(query || '')) + '&f=live';
+  }
+
+  function tickerCountOf(config) {
+    if (!config) return 0;
+    if (Array.isArray(config.tickers) && config.tickers.length) return config.tickers.length;
+    var n = 0;
+    var chunks = config.chunks || [];
+    for (var i = 0; i < chunks.length; i++) {
+      var parts = String(chunks[i]).split(/\s+OR\s+/);
+      for (var j = 0; j < parts.length; j++) if (parts[j].trim()) n++;
+    }
+    return n;
+  }
+
   // ================= PARSER END =================
 
   // ================= BROWSER SECTION =================
@@ -443,6 +536,7 @@
 
   var settings = {
     collectorUrl: gmGet('collectorUrl', DEFAULT_COLLECTOR_URL),
+    queriesUrl: gmGet('queriesUrl', DEFAULT_QUERIES_URL),
     queries: gmGet('queries', DEFAULT_QUERIES.slice()),
     paused: gmGet('paused', false),
     collapsed: gmGet('collapsed', false),
@@ -468,8 +562,34 @@
     hiddenSinceAt: null,
     stopped: false,
     reloadPending: false,
-    lastRefreshLog: ''
+    lastRefreshLog: '',
+    queriesFetchedAtMs: null,
+    queriesStale: true,
+    queriesSource: null,
+    queriesGeneratedAt: null,
+    queriesTickerCount: 0,
+    chunkIndex: 0,
+    pendingNavigate: false,
+    navigating: false,
+    queriesTimer: null
   };
+
+  // Restore the last server query config (AH-2168). It stays flagged
+  // stale until the first successful fetch this session; the initial
+  // DEFAULT_QUERIES fallback applies only when nothing was ever saved.
+  try {
+    var savedServerQueries = gmGet('serverQueries', null);
+    var restoredConfig = parseSearchQueryConfig(savedServerQueries && savedServerQueries.config);
+    if (restoredConfig && restoredConfig.chunks.length) {
+      settings.queries = restoredConfig.chunks.slice();
+      gmSet('queries', settings.queries);
+      state.queriesFetchedAtMs = savedServerQueries.fetchedAtMs || null;
+      state.queriesSource = restoredConfig.source;
+      state.queriesGeneratedAt = restoredConfig.generatedAt;
+      state.queriesTickerCount = tickerCountOf(restoredConfig);
+      state.chunkIndex = Number(gmGet('chunkIndex', 0)) || 0;
+    }
+  } catch (e) { /* default queries stand */ }
 
   // Restore the unsent queue so a reload never silently loses tweets.
   try {
@@ -508,6 +628,139 @@
 
   function queryIsWatched(q) {
     return queryIsWatchedPure(q, settings.queries || []);
+  }
+
+  // ================= SERVER QUERIES (AH-2168) =================
+  // Fetch on load and every 15 minutes. Failure never clears the query
+  // list: the last known chunks stay active, flagged stale in the panel
+  // with their fetched time. A changed config flushes the queue first,
+  // then navigates to the next chunk in rotation; queued tweets and
+  // deduped ids survive the navigation (queue persisted, seen restored).
+
+  function currentChunkIndex() {
+    var idx = chunkIndexForQuery(currentQuery(), settings.queries);
+    if (idx >= 0) return idx;
+    var saved = Number(state.chunkIndex) || 0;
+    return (saved >= 0 && saved < (settings.queries || []).length) ? saved : 0;
+  }
+
+  function flushAllBeforeNavigate(roundsLeft) {
+    var rounds = (typeof roundsLeft === 'number') ? roundsLeft : 12;
+    if (settings.paused || !state.queue.length || rounds <= 0) return Promise.resolve();
+    var batch = state.queue.slice(0, MAX_BATCH);
+    var ids = batch.map(function (t) { return t.id; });
+    var sendP;
+    try { sendP = sendBatch(batch); } catch (e) { return Promise.resolve(); }
+    var waitP = new Promise(function (resolve) { setTimeout(resolve, 3000); });
+    return Promise.race([sendP, waitP]).then(function (result) {
+      if (result && result.ok) {
+        state.queue = ackSent(state.queue, ids);
+        state.sentCount += ids.length;
+        state.failures = 0;
+        state.collectorStatus = 'ok';
+        persistQueue();
+        log('pre-navigation flush sent', ids.length, 'tweets to collector');
+        return flushAllBeforeNavigate(rounds - 1);
+      }
+      log('pre-navigation flush did not complete; queue kept:', state.queue.length);
+      return undefined;
+    }).catch(function () {
+      log('pre-navigation flush error; queue kept:', state.queue.length);
+    });
+  }
+
+  function navigateToQuery(query, where) {
+    if (state.navigating) return;
+    state.navigating = true;
+    var target = buildSearchUrl(query);
+    log('navigating to server query (' + where + '):', query);
+    setRefreshLog('Switching search query (' + where + '); flushing queue first');
+    persistQueue();
+    flushAllBeforeNavigate().then(function () {
+      try { window.location.href = target; } catch (e) { state.navigating = false; }
+    });
+  }
+
+  function applyServerQueries(config) {
+    var fetchedAtMs = Date.now();
+    var changed = !queriesEqual(settings.queries, config.chunks);
+    var previousQueries = (settings.queries || []).slice();
+    settings.queries = config.chunks.slice();
+    gmSet('queries', settings.queries);
+    state.queriesFetchedAtMs = fetchedAtMs;
+    state.queriesStale = !!config.stale;
+    state.queriesSource = config.source;
+    state.queriesGeneratedAt = config.generatedAt;
+    state.queriesTickerCount = tickerCountOf(config);
+    if (state.chunkIndex >= settings.queries.length) state.chunkIndex = 0;
+    gmSet('chunkIndex', state.chunkIndex);
+    gmSet('serverQueries', { config: config, fetchedAtMs: fetchedAtMs });
+    log('server queries fetched:', config.chunks.length, 'chunk(s),',
+      state.queriesTickerCount, 'tickers, generated', config.generatedAt || '-',
+      config.stale ? '(server stale)' : '', changed ? '(changed)' : '');
+    updatePanel();
+    if (!changed) return;
+    // Navigate only when this tab is watching an old or new chunk; a
+    // hand-typed different search is never hijacked. Typing/composer
+    // defer until the refresh tick sees the gate clear.
+    var pageQuery = currentQuery();
+    var watching = queryIsWatchedPure(pageQuery, previousQueries) ||
+      queryIsWatchedPure(pageQuery, settings.queries);
+    if (!watching) { log('query config changed; tab is on an unrelated search, not navigating'); return; }
+    if (isUserTyping() || isComposerOrModalOpen()) {
+      state.pendingNavigate = true;
+      log('query config changed; navigation deferred (typing or composer open)');
+      return;
+    }
+    var idx = currentChunkIndex();
+    state.chunkIndex = idx;
+    gmSet('chunkIndex', idx);
+    navigateToQuery(settings.queries[idx], 'config changed');
+  }
+
+  function fetchServerQueries() {
+    var url = settings.queriesUrl || DEFAULT_QUERIES_URL;
+    var done = function (ok, text) {
+      if (!ok) {
+        state.queriesStale = true;
+        log('server query fetch failed; keeping last known queries (stale)');
+        updatePanel();
+        return;
+      }
+      var payload;
+      try { payload = JSON.parse(text); } catch (e) {
+        state.queriesStale = true;
+        log('server query response was not JSON; keeping last known queries (stale)');
+        updatePanel();
+        return;
+      }
+      var config = parseSearchQueryConfig(payload);
+      if (!config) {
+        state.queriesStale = true;
+        log('server query config invalid or empty; keeping last known queries (stale)');
+        updatePanel();
+        return;
+      }
+      applyServerQueries(config);
+    };
+    try {
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url: url,
+          timeout: 15000,
+          onload: function (resp) { done(resp.status >= 200 && resp.status < 300, resp.responseText || ''); },
+          onerror: function () { done(false, ''); },
+          ontimeout: function () { done(false, ''); }
+        });
+        return;
+      }
+    } catch (e) { /* fall through to fetch */ }
+    try {
+      fetch(url).then(function (resp) {
+        resp.text().then(function (text) { done(resp.ok, text); }).catch(function () { done(false, ''); });
+      }).catch(function () { done(false, ''); });
+    } catch (e) { done(false, ''); }
   }
 
   function ingestTweets(tweets, source) {
@@ -750,7 +1003,24 @@
   }
 
   function doAutoReload(where) {
-    if (state.reloadPending) return;
+    if (state.reloadPending || state.navigating) return;
+    // Chunk rotation (AH-2168): on a configured chunk page, the refresh
+    // interval moves to the NEXT chunk in priority order instead of
+    // reloading the same search. Single-chunk configs just reload.
+    var chunks = settings.queries || [];
+    var idx = chunkIndexForQuery(currentQuery(), chunks);
+    if (chunks.length > 1 && idx >= 0) {
+      var nextIdx = nextChunkIndex(idx, chunks.length);
+      state.reloadPending = true;
+      state.chunkIndex = nextIdx;
+      gmSet('chunkIndex', nextIdx);
+      state.lastReloadAt = Date.now();
+      gmSet('lastReloadAt', Date.now());
+      log('auto-refresh rotating chunk', idx + 1 + '/' + chunks.length, '->', nextIdx + 1 + '/' + chunks.length);
+      setRefreshLog('Rotating search chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
+      navigateToQuery(chunks[nextIdx], 'auto-refresh rotation');
+      return;
+    }
     state.reloadPending = true;
     var now = Date.now();
     state.lastReloadAt = now;
@@ -764,6 +1034,13 @@
   }
 
   function checkAutoRefresh() {
+    if (state.pendingNavigate && !state.navigating) {
+      if (!isUserTyping() && !isComposerOrModalOpen()) {
+        state.pendingNavigate = false;
+        navigateToQuery(settings.queries[currentChunkIndex()], 'deferred config change');
+        return;
+      }
+    }
     if (!settings.autoRefresh) return;
     var now = Date.now();
     var hidden = isHiddenDoc();
@@ -860,7 +1137,7 @@
 
     var body = makeEl('div');
     var rows = {};
-    [['Query', 'query'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility']].forEach(function (pair) {
+    [['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility']].forEach(function (pair) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
@@ -889,9 +1166,25 @@
     });
     body.appendChild(saveBtn);
 
+    var queriesInput = makeEl('input');
+    queriesInput.type = 'text';
+    queriesInput.value = settings.queriesUrl;
+    queriesInput.placeholder = 'Queries URL';
+    queriesInput.title = 'GET target for the server-driven watchlist queries (AH-2168). A non-localhost host needs an added @connect line in the script.';
+    body.appendChild(queriesInput);
+    var queriesBtn = makeEl('button', 'Save Queries URL');
+    queriesBtn.addEventListener('click', function () {
+      var v = queriesInput.value.trim();
+      if (!v) { queriesInput.value = settings.queriesUrl; return; }
+      settings.queriesUrl = v;
+      gmSet('queriesUrl', v);
+      fetchServerQueries();
+    });
+    body.appendChild(queriesBtn);
+
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: '0.2.0', query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -961,7 +1254,7 @@
     body.style.display = settings.collapsed ? 'none' : 'block';
     panel.appendChild(body);
     document.body.appendChild(panel);
-    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, body: body, autoBtn: autoBtn, intervalBtns: intervalBtns, refreshLogEl: refreshLogEl };
+    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalBtns: intervalBtns, refreshLogEl: refreshLogEl };
     refreshAutoControls();
   }
 
@@ -998,6 +1291,21 @@
       r.nextRefresh.textContent = !settings.autoRefresh ? 'off' : (state.stopped ? 'stopped' : (state.nextReloadAt ? fmtTime(state.nextReloadAt) : '-'));
     }
     if (r.visibility) r.visibility.textContent = isHiddenDoc() ? 'hidden' : 'visible';
+    if (r.serverQuery) {
+      var chunksNow = settings.queries || [];
+      var cIdx = currentChunkIndex();
+      r.serverQuery.textContent = chunksNow[cIdx] || '-';
+    }
+    if (r.chunk) r.chunk.textContent = (settings.queries && settings.queries.length)
+      ? (currentChunkIndex() + 1) + '/' + settings.queries.length : '-';
+    if (r.queriesFetched) {
+      r.queriesFetched.textContent = state.queriesFetchedAtMs
+        ? fmtTime(state.queriesFetchedAtMs) + (state.queriesStale ? ' · stale' : '')
+        : ('never' + (state.queriesStale ? ' · stale' : ''));
+    }
+    if (r.queriesSource) r.queriesSource.textContent = state.queriesSource || 'local default (not fetched yet)';
+    if (r.queriesGenerated) r.queriesGenerated.textContent = state.queriesGeneratedAt ? fmtTime(state.queriesGeneratedAt) : '-';
+    if (r.tickers) r.tickers.textContent = state.queriesTickerCount ? String(state.queriesTickerCount) : '-';
     if (panelEls.refreshLogEl && state.lastRefreshLog) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
     refreshAutoControls();
   }
@@ -1020,6 +1328,9 @@
     updatePanel();
     state.domTimer = setInterval(scanDom, 10000);
     scheduleFlush(2000);
+    // Server queries (AH-2168): fetch on load, then every 15 minutes.
+    fetchServerQueries();
+    state.queriesTimer = setInterval(fetchServerQueries, QUERIES_FETCH_MS);
     // X is a single-page app: refresh the panel query when it navigates.
     try {
       var origPush = history.pushState;
@@ -1028,7 +1339,7 @@
       history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); return r; };
       window.addEventListener('popstate', updatePanel);
     } catch (e) { /* navigation hooks are best effort */ }
-    log('ready. queries:', settings.queries.join(', '), '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length);
+    log('ready. queries:', settings.queries.join(', '), '| queries source:', state.queriesSource || 'local default', '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length);
   }
 
   installInterceptors();
