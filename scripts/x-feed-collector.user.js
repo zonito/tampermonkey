@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.0
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for a local collector, auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
+// @version      0.3.1
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,8 +30,11 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.0';
-  var DEFAULT_COLLECTOR_URL = 'http://127.0.0.1:8765/v1/x-feed';
+  var SCRIPT_VERSION = '0.3.1';
+  // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
+  // @connect 127.0.0.1 above covers this host; the panel URL setting
+  // still overrides for the standalone test collector on port 8765.
+  var DEFAULT_COLLECTOR_URL = 'http://127.0.0.1:8400/v1/vendors/x/search-feed';
   // Initial fallback ONLY, used before the first successful server fetch
   // (AH-2168). Live queries always come from the server at runtime; no
   // holding list is ever committed to this public repo.

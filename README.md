@@ -16,7 +16,7 @@ Install any of these by opening the `.user.js` file in Tampermonkey.
 | Remove YouTube Shorts | youtube.com | Removes Shorts sections |
 | Dracula Youtube Music CSS | music.youtube.com | Dracula theme for YouTube Music via `GM_addStyle` |
 | IBKR Enhancer | interactivebrokers.co.uk/.com Client Portal | Read-only scan aids: margin cushion bar, option DTE/ITM/premium badges, grouping, filters, order age/notional, CSV copy. See [`scripts/IBKR-ENHANCER.md`](scripts/IBKR-ENHANCER.md) |
-| X Feed Collector | x.com/search | Read-only search-feed capture with server-driven watchlist queries (v0.3.0, AH-2168): Varuna serves owned-ticker cashtag chunks (Kubera-derived, fetched every 15 min, stale fallback to last known), the tab rotates one chunk per refresh interval; tweet id, author, text, time, counts, symbols, urls; dedupe by tweet id, queue with retry to a local collector, panel plus JSON download, background-tolerant auto-refresh (timestamp deadline, hidden-tab reloads are best-effort, not guaranteed; see linked doc). See [`scripts/X-FEED-COLLECTOR.md`](scripts/X-FEED-COLLECTOR.md) |
+| X Feed Collector | x.com/search | Read-only search-feed capture with server-driven watchlist queries (v0.3.1, AH-2168/AH-2164): Varuna serves owned-ticker cashtag chunks (Kubera-derived, fetched every 15 min, stale fallback to last known), the tab rotates one chunk per refresh interval; tweet id, author, text, time, counts, symbols, urls; dedupe by tweet id, queue with retry to the Varuna ingest sink by default, panel plus JSON download, background-tolerant auto-refresh (timestamp deadline, hidden-tab reloads are best-effort, not guaranteed; see linked doc). See [`scripts/X-FEED-COLLECTOR.md`](scripts/X-FEED-COLLECTOR.md) |
 
 ## In progress
 

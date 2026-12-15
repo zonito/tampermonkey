@@ -149,13 +149,16 @@ Manual test (Zonito, with Varuna running):
 
 ## Collector
 
-Default: `http://127.0.0.1:8765/v1/x-feed` (local only). Change it in the
-panel and press Save URL. The script POSTs JSON:
+Default (v0.3.1, AH-2164): `http://127.0.0.1:8400/v1/vendors/x/search-feed`
+— the Varuna ingest sink (AH-2160). Change it in the panel and press Save
+URL; set it back to `http://127.0.0.1:8765/v1/x-feed` for the standalone
+test collector below. A browser that already saved a collector URL keeps
+that saved value until it is changed in the panel. The script POSTs JSON:
 
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -202,17 +205,19 @@ HTTPServer(('127.0.0.1', 8765), H).serve_forever()
 Notes:
 
 - The default URL uses `GM_xmlhttpRequest` with `@connect 127.0.0.1` and
-  `localhost`, so it works from the x.com page. A collector on another
-  host (for example a LAN IP) needs that host added as an `@connect` line
-  in the script header first.
-- Varuna sink (AH-2160, live 14 Dec 2026): point the collector URL at
+  `localhost`, so it works from the x.com page. The Varuna host is
+  `127.0.0.1`, already covered by that `@connect` line (AH-2164). A
+  collector on another host (for example a LAN IP) needs that host added
+  as an `@connect` line in the script header first.
+- Varuna sink (AH-2160, live 14 Dec 2026; script default since v0.3.1):
   `http://127.0.0.1:8400/v1/vendors/x/search-feed`. Varuna stores tweets
   deduped by tweet id (durable across tabs and restarts) and returns
   `{received, accepted, duplicates}` per batch. Health read:
-  `GET /v1/vendors/x/search-feed/status`. The default URL above stays
-  the standalone test collector; Varuna is the durable sink. Varuna
-  also has single-tweet lookup `GET /v1/vendors/x/tweet/{id}` and the
-  Clef-2 route `POST /v1/varuna/clef2/ask`.
+  `GET /v1/vendors/x/search-feed/status`. The standalone test collector
+  stays available by setting the panel collector URL to
+  `http://127.0.0.1:8765/v1/x-feed`. Varuna also has single-tweet lookup
+  `GET /v1/vendors/x/tweet/{id}` and the Clef-2 route
+  `POST /v1/varuna/clef2/ask`.
 
 ## How capture works
 
@@ -360,7 +365,7 @@ Still unverified (no logged-in X session on this VM):
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 21 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 28 tests, synthetic
 fixtures only (invented ids, handles and text; synthetic timestamps for
 auto-refresh, no real X HTML, no credentials). Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue

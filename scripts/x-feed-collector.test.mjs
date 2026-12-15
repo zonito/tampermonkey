@@ -113,15 +113,16 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.0, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.0/);
+test('header: search pages only, v0.3.1, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.1/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
   assert.match(src, /@grant\s+GM_xmlhttpRequest/);
   assert.match(src, /@grant\s+GM_setValue/);
   assert.match(src, /@grant\s+GM_getValue/);
-  assert.equal(P.DEFAULT_COLLECTOR_URL, 'http://127.0.0.1:8765/v1/x-feed');
+  assert.equal(P.DEFAULT_COLLECTOR_URL, 'http://127.0.0.1:8400/v1/vendors/x/search-feed');
+  assert.match(src, /@connect\s+localhost/);
   assert.deepEqual(P.DEFAULT_QUERIES, ['$CBRS OR $NBIS']);
   assert.doesNotMatch(src, /sk-[A-Za-z0-9]/);
   assert.doesNotMatch(src, /Bearer\s+[A-Za-z0-9]/);
@@ -207,7 +208,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.0');
+  assert.equal(payload.version, '0.3.1');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
