@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.6
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
+// @version      0.3.7
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -31,7 +31,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.6';
+  var SCRIPT_VERSION = '0.3.7';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -1121,12 +1121,306 @@
   function buildPanelWarnings(input) {
     var o = input || {};
     var out = [];
-    var keys = ['stallWarning', 'captureWarning', 'unmatchedWarning', 'updateWarning'];
+    var keys = ['stallWarning', 'captureWarning', 'backfillWarning', 'unmatchedWarning', 'updateWarning'];
     for (var i = 0; i < keys.length; i++) {
       var v = o[keys[i]];
       if (typeof v === 'string' && v.trim()) out.push(v);
     }
     return out;
+  }
+
+  // ---- Scroll-backfill after rotation (AH-2289, v0.3.7) ----
+  // Rotation visits each chunk once per cycle (about 15 min), but a
+  // fresh timeline page shows only the newest ~20 tweets: anything
+  // posted while the chunk was unobserved and already past the first
+  // viewport was never captured. After every load, once the initial
+  // capture settles, the timeline scrolls down in steps until a tweet
+  // id from the persisted per-chunk snapshot appears (the gap is
+  // closed) or a cap hits. Scrolling only triggers the page's own
+  // pagination; capture still flows through the GraphQL interceptor
+  // plus DOM fallback, the same dedupe/queue/send path as live tweets.
+  // These helpers are pure; the scroller lives in the browser section.
+  var BACKFILL_MAX_NEW = 100;
+  var BACKFILL_TIME_CAP_MS = 30 * 1000;
+  var BACKFILL_STEP_MS = 1200;
+  var BACKFILL_START_DELAY_MS = 4000;
+  var BACKFILL_NO_PROGRESS_MAX = 3;
+  // A throttled hidden timer can delay a step by about a minute;
+  // gaps past this count as this much active scrolling, not wall
+  // time, so the 30s cap measures scrolling rather than Chrome's
+  // timer throttle. The rotation deadline (wall clock) still bounds
+  // the whole run.
+  var BACKFILL_ACTIVE_GAP_CAP_MS = 3000;
+  var BACKFILL_ROTATION_BUFFER_MS = 10000;
+  var BACKFILL_FALLBACK_WINDOW_MS = 120000;
+  var CHUNK_SEEN_IDS_MAX = 500;
+
+  // Per-chunk state key: the ticker SET (AH-2274 normalization), so a
+  // lowercase-or address bar keys the same state as its chunk.
+  // Queries without tickers fall back to the trimmed lowercase query.
+  function chunkStateKeyForQuery(q) {
+    var tickers = tickerSetFromQuery(q);
+    if (tickers.length) return tickers.join('+');
+    var raw = String(q || '').trim().toLowerCase();
+    return raw ? ('q:' + raw) : 'q:';
+  }
+
+  // Tweet ids are numeric snowflakes: order by digit count then
+  // digits, so 19-digit ids compare exactly without float loss.
+  function compareTweetIds(a, b) {
+    var sa = String(a === null || a === undefined ? '' : a).replace(/^0+(?=\d)/, '');
+    var sb = String(b === null || b === undefined ? '' : b).replace(/^0+(?=\d)/, '');
+    if (/^\d+$/.test(sa) && /^\d+$/.test(sb)) {
+      if (sa.length !== sb.length) return sa.length < sb.length ? -1 : 1;
+      if (sa === sb) return 0;
+      return sa < sb ? -1 : 1;
+    }
+    if (sa === sb) return 0;
+    return sa < sb ? -1 : 1;
+  }
+
+  // Newest (largest) id in a list of id strings or tweet-like objects.
+  function newestTweetId(list) {
+    var best = null;
+    var items = list || [];
+    for (var i = 0; i < items.length; i++) {
+      var raw = items[i] && items[i].id !== undefined ? items[i].id : items[i];
+      if (raw === null || raw === undefined || raw === '') continue;
+      var id = String(raw);
+      if (best === null || compareTweetIds(id, best) > 0) best = id;
+    }
+    return best;
+  }
+
+  var BACKFILL_OUTCOMES = ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'aborted-rotation', 'aborted-user', 'aborted-paused'];
+
+  function backfillOutcome(v) {
+    var o = String(v || '');
+    for (var i = 0; i < BACKFILL_OUTCOMES.length; i++) {
+      if (BACKFILL_OUTCOMES[i] === o) return o;
+    }
+    return null;
+  }
+
+  function sanitizeBackfillSummary(s) {
+    if (!s || typeof s !== 'object') return null;
+    var outcome = backfillOutcome(s.outcome);
+    if (!outcome) return null;
+    var n = Math.floor(Number(s.newCount)) || 0;
+    if (n < 0) n = 0;
+    var at = Number(s.atMs);
+    var dur = Math.floor(Number(s.durationMs)) || 0;
+    if (dur < 0) dur = 0;
+    return { outcome: outcome, newCount: n, atMs: at > 0 ? at : null, durationMs: dur };
+  }
+
+  function sanitizeChunkVisitEntry(key, entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    var seenIds = [];
+    var mark = {};
+    var rawIds = Array.isArray(entry.seenIds) ? entry.seenIds : [];
+    for (var i = 0; i < rawIds.length; i++) {
+      var id = (rawIds[i] === null || rawIds[i] === undefined) ? '' : String(rawIds[i]);
+      if (!id || mark[id]) continue;
+      mark[id] = true;
+      seenIds.push(id);
+    }
+    seenIds = seenIds.slice(-CHUNK_SEEN_IDS_MAX);
+    var newest = entry.newestSeenId ? String(entry.newestSeenId) : newestTweetId(seenIds);
+    var lastVisit = Number(entry.lastVisitAtMs);
+    var lastSeen = Number(entry.lastSeenAtMs);
+    var tickers = [];
+    var rawTickers = Array.isArray(entry.tickers) ? entry.tickers : [];
+    for (var t = 0; t < rawTickers.length; t++) tickers.push(String(rawTickers[t]));
+    return {
+      key: String(key || entry.key || ''),
+      tickers: tickers,
+      queryLabel: String(entry.queryLabel || ''),
+      lastVisitAtMs: lastVisit > 0 ? lastVisit : null,
+      lastSeenAtMs: lastSeen > 0 ? lastSeen : null,
+      newestSeenId: newest,
+      seenIds: seenIds,
+      lastBackfill: sanitizeBackfillSummary(entry.lastBackfill)
+    };
+  }
+
+  function sanitizeChunkVisitState(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    var keys = Object.keys(raw);
+    for (var i = 0; i < keys.length; i++) {
+      var e = sanitizeChunkVisitEntry(keys[i], raw[keys[i]]);
+      if (e && e.key) out[e.key] = e;
+    }
+    return out;
+  }
+
+  function cloneChunkVisitMap(map) {
+    var out = {};
+    var src = map || {};
+    var keys = Object.keys(src);
+    for (var i = 0; i < keys.length; i++) out[keys[i]] = src[keys[i]];
+    return out;
+  }
+
+  // Record freshly captured ids under one chunk key: the newest id
+  // only grows, seenIds keep the most recent CHUNK_SEEN_IDS_MAX in
+  // capture order (the recent end is the next backfill boundary).
+  function upsertChunkSeenIds(map, key, ids, nowMs, queryLabel) {
+    var out = cloneChunkVisitMap(map);
+    var entry = sanitizeChunkVisitEntry(key, out[key] || null);
+    if (!entry) entry = sanitizeChunkVisitEntry(key, { key: key });
+    var merged = entry.seenIds.slice();
+    var mark = {};
+    for (var m = 0; m < merged.length; m++) mark[merged[m]] = true;
+    var list = ids || [];
+    for (var j = 0; j < list.length; j++) {
+      var raw = list[j] && list[j].id !== undefined ? list[j].id : list[j];
+      if (raw === null || raw === undefined || raw === '') continue;
+      var id = String(raw);
+      if (mark[id]) continue;
+      mark[id] = true;
+      merged.push(id);
+    }
+    entry.seenIds = merged.slice(-CHUNK_SEEN_IDS_MAX);
+    var newest = newestTweetId(merged);
+    if (newest && (!entry.newestSeenId || compareTweetIds(newest, entry.newestSeenId) > 0)) {
+      entry.newestSeenId = newest;
+    }
+    var at = Number(nowMs);
+    if (at > 0) entry.lastSeenAtMs = at;
+    if (queryLabel) entry.queryLabel = String(queryLabel);
+    out[key] = entry;
+    return out;
+  }
+
+  // Stamp a finished visit (last visit time + backfill outcome)
+  // without touching the seen list.
+  function recordChunkBackfill(map, key, summary, nowMs) {
+    var out = cloneChunkVisitMap(map);
+    var entry = sanitizeChunkVisitEntry(key, out[key] || null);
+    if (!entry) entry = sanitizeChunkVisitEntry(key, { key: key });
+    var at = Number(nowMs);
+    if (at > 0) entry.lastVisitAtMs = at;
+    var clean = sanitizeBackfillSummary(summary);
+    if (clean) entry.lastBackfill = clean;
+    out[key] = entry;
+    return out;
+  }
+
+  // True when any incoming id is already in the frozen snapshot: the
+  // scroll has crossed from missed tweets into previously seen ones.
+  function idsIntersectSnapshot(ids, snapshotIds) {
+    var snap = (snapshotIds instanceof Set) ? snapshotIds : null;
+    if (!snap) {
+      snap = new Set();
+      var list = snapshotIds || [];
+      for (var i = 0; i < list.length; i++) snap.add(String(list[i]));
+    }
+    var incoming = ids || [];
+    for (var j = 0; j < incoming.length; j++) {
+      var raw = incoming[j] && incoming[j].id !== undefined ? incoming[j].id : incoming[j];
+      if (raw !== null && raw !== undefined && snap.has(String(raw))) return true;
+    }
+    return false;
+  }
+
+  // Active scrolling time: the wall gap capped, so one throttled
+  // hidden-timer gap (about a minute) cannot burn the whole budget.
+  function accrueBackfillActiveMs(activeMs, prevStepAtMs, nowMs) {
+    var prev = Math.floor(Number(activeMs)) || 0;
+    if (prev < 0) prev = 0;
+    var gap = Number(nowMs) - Number(prevStepAtMs);
+    if (!(gap > 0)) return prev;
+    if (gap > BACKFILL_ACTIVE_GAP_CAP_MS) gap = BACKFILL_ACTIVE_GAP_CAP_MS;
+    return prev + Math.floor(gap);
+  }
+
+  // One backfill decision. Priority: paused / user / navigating
+  // aborts, then the wall-clock rotation deadline (finish or abort
+  // before the next auto-refresh), then gap-closed, the tweet cap and
+  // the active-time cap, then typing/composer waits (pause without
+  // scrolling or burning active time), then no-progress, else scroll.
+  function decideBackfillStep(input) {
+    var o = input || {};
+    var newCount = Math.floor(Number(o.newCount)) || 0;
+    if (newCount < 0) newCount = 0;
+    var finish = function (outcome) { return { action: 'finish', outcome: outcome, newCount: newCount }; };
+    if (o.paused) return finish('aborted-paused');
+    if (o.userScrolled) return finish('aborted-user');
+    if (o.navigating) return finish('aborted-rotation');
+    var now = Number(o.nowMs);
+    var deadline = Number(o.deadlineMs);
+    if (deadline > 0 && now > 0 && now >= deadline) return finish('aborted-rotation');
+    if (o.snapshotHit) return finish('gap-closed');
+    if (newCount >= BACKFILL_MAX_NEW) return finish('capped-tweets');
+    var active = Math.floor(Number(o.activeMs)) || 0;
+    if (active >= BACKFILL_TIME_CAP_MS) return finish('capped-time');
+    if (o.typing || o.composerOpen) return { action: 'wait', outcome: null, newCount: newCount };
+    var noProg = Math.floor(Number(o.noProgressSteps)) || 0;
+    if (noProg >= BACKFILL_NO_PROGRESS_MAX) return finish('no-more');
+    return { action: 'scroll', outcome: null, newCount: newCount };
+  }
+
+  // Wall-clock backfill deadline: shortly before the next
+  // auto-refresh, else a fixed fallback window from the start.
+  function backfillDeadlineMs(nextReloadAtMs, startAtMs, bufferMs) {
+    var buf = Number(bufferMs);
+    if (!(buf >= 0)) buf = BACKFILL_ROTATION_BUFFER_MS;
+    var next = Number(nextReloadAtMs);
+    if (next > 0) return next - buf;
+    var start = Number(startAtMs);
+    if (start > 0) return start + BACKFILL_FALLBACK_WINDOW_MS;
+    return 0;
+  }
+
+  // Panel Backfill row text. status: idle (never ran), waiting
+  // (typing/composer deferral), running, done (outcome set).
+  function formatBackfillLabel(summary) {
+    if (!summary || typeof summary !== 'object') return '-';
+    var n = Math.floor(Number(summary.newCount)) || 0;
+    if (n < 0) n = 0;
+    var status = String(summary.status || '');
+    if (status === 'running') return n + ' new, scrolling';
+    if (status === 'waiting') return 'waiting (typing)';
+    var outcome = backfillOutcome(summary.outcome);
+    if (!outcome) return '-';
+    if (outcome === 'gap-closed') return n + ' new, gap closed';
+    if (outcome === 'capped-tweets') return 'capped at ' + BACKFILL_MAX_NEW + ' new';
+    if (outcome === 'capped-time') return n + ' new, time cap (30s)';
+    if (outcome === 'no-more') return n + ' new, end of timeline';
+    if (outcome === 'aborted-rotation') return n + ' new, aborted before refresh';
+    if (outcome === 'aborted-user') return n + ' new, stopped (you scrolled)';
+    if (outcome === 'aborted-paused') return n + ' new, stopped (paused)';
+    return '-';
+  }
+
+  // Backfill capture health (the AH-2288 pattern, counted separately
+  // so a healthy initial capture with a dead scroll path still
+  // warns): a visit that scrolled with a snapshot present yet found
+  // nothing new and never closed the gap points at a layout or
+  // pagination break, not a quiet chunk — quiet chunks close the
+  // gap at once. Paused sessions prove nothing and keep the streak.
+  function backfillHealthWarning(zeroStreak) {
+    var z = Math.floor(Number(zeroStreak)) || 0;
+    if (z < 2) return '';
+    return 'Backfill found no new tweets in ' + z + ' visits, check X layout change';
+  }
+
+  function evaluateBackfillHealth(input) {
+    var o = input || {};
+    var streak = Math.floor(Number(o.zeroStreak)) || 0;
+    if (streak < 0) streak = 0;
+    if (o.paused) {
+      return { zeroStreak: streak, warn: streak >= 2, warning: backfillHealthWarning(streak) };
+    }
+    var outcome = backfillOutcome(o.outcome);
+    var suspicious = !!(o.hadSnapshot && outcome && outcome !== 'gap-closed' &&
+      outcome !== 'aborted-rotation' && outcome !== 'aborted-user' && outcome !== 'aborted-paused' &&
+      !(Number(o.newCount) > 0));
+    if (!suspicious) return { zeroStreak: 0, warn: false, warning: '' };
+    streak += 1;
+    return { zeroStreak: streak, warn: streak >= 2, warning: backfillHealthWarning(streak) };
   }
 
   // ================= PARSER END =================
@@ -1204,7 +1498,42 @@
     landedState: null,
     zeroCaptureStreak: 0,
     latestVersion: null,
-    versionTimer: null
+    versionTimer: null,
+    chunkVisitState: {},
+    chunkVisitDirty: false,
+    backfillZeroStreak: 0,
+    backfill: {
+      status: 'idle',
+      phase: 'initial',
+      running: false,
+      started: false,
+      snapshotReady: false,
+      chunkKey: '',
+      snapshot: new Set(),
+      snapshotSize: 0,
+      hadSnapshot: false,
+      snapshotNewestId: null,
+      initialGapClosed: false,
+      gapHit: false,
+      userScrolled: false,
+      newCount: 0,
+      activeMs: 0,
+      noProgressSteps: 0,
+      countAtLastStep: 0,
+      stepsDone: 0,
+      lastStepAtMs: null,
+      lastWait: false,
+      startAtMs: null,
+      outcome: null,
+      timer: null,
+      startTimer: null,
+      scrollerEl: null,
+      savedWindowY: 0,
+      savedContainerTop: 0,
+      scrolledWindow: false,
+      scrolledContainer: false,
+      listenersOn: false
+    }
   };
 
   // Restore the last server query config (AH-2168). It stays flagged
@@ -1244,6 +1573,15 @@
     var savedLatest = String(gmGet('latestScriptVersion', '') || '');
     if (/^[0-9]+(?:\.[0-9]+)*$/.test(savedLatest)) state.latestVersion = savedLatest;
   } catch (e) { /* fresh robustness state */ }
+
+  // Restore per-chunk visit state + backfill health streak (AH-2289).
+  // The snapshot for this load is frozen lazily from this map (see
+  // ensureBackfillSnapshot) so early GraphQL captures cannot race it.
+  try {
+    state.chunkVisitState = sanitizeChunkVisitState(gmGet('chunkVisitState', {}));
+    var savedBfZero = Math.floor(Number(gmGet('backfillZeroStreak', 0))) || 0;
+    state.backfillZeroStreak = savedBfZero > 0 ? savedBfZero : 0;
+  } catch (e) { state.chunkVisitState = {}; }
 
   // Restore the unsent queue so a reload never silently loses tweets.
   try {
@@ -1578,6 +1916,7 @@
     log('navigating to server query (' + where + '):', query, '->', target);
     setRefreshLog('Switching search query (' + where + '); flushing queue first');
     persistQueue();
+    persistChunkVisitStateIfDirty();
     flushAllBeforeNavigate().then(function () {
       try {
         pageWindow().location.href = target;
@@ -1680,8 +2019,30 @@
 
   function ingestTweets(tweets, source) {
     if (!tweets || !tweets.length) return 0;
+    // Backfill bookkeeping (AH-2289): freeze the snapshot before the
+    // first capture of this load shapes it, flag already-seen
+    // boundary tweets (checked pre-dedupe, since snapshot ids
+    // are seeded into `seen` and arrive as duplicates), and count
+    // scroll-caused fresh tweets against the backfill cap. Capture
+    // itself is unchanged: same dedupe, queue and send path.
+    ensureBackfillSnapshot();
+    var bf = state.backfill;
+    if (bf.hadSnapshot && idsIntersectSnapshot(tweets, bf.snapshot)) {
+      if (bf.running && !bf.gapHit) {
+        bf.gapHit = true;
+        log('backfill: already-seen tweet reached; gap closing for chunk', bf.chunkKey);
+      } else if (!bf.started && !bf.initialGapClosed) {
+        bf.initialGapClosed = true;
+        log('backfill: initial capture already reached seen tweets for chunk', bf.chunkKey, '; gap closed without scrolling');
+      }
+    }
     var fresh = dedupeNew(tweets, state.seen);
     if (!fresh.length) return 0;
+    if (bf.running) bf.newCount += fresh.length;
+    var freshIds = [];
+    for (var fi = 0; fi < fresh.length; fi++) freshIds.push(fresh[fi].id);
+    state.chunkVisitState = upsertChunkSeenIds(state.chunkVisitState, bf.chunkKey, freshIds, Date.now(), (fresh[0] && fresh[0].query) || currentQuery());
+    state.chunkVisitDirty = true;
     for (var i = 0; i < fresh.length; i++) state.captured.push(fresh[i]);
     enqueueTweets(state.queue, fresh);
     persistQueue();
@@ -1908,6 +2269,334 @@
     }, 800);
   }
 
+  // ================= SCROLL-BACKFILL (AH-2289) =================
+  // After every load, once the initial capture settles, scroll the
+  // timeline down in steps until a snapshot tweet appears (gap
+  // closed) or a cap hits. Scrolling only moves the timeline; every
+  // tweet still arrives through the GraphQL interceptor and the DOM
+  // fallback above (same dedupe, queue+retry, send path — no separate
+  // capture path). The scroll prefers the timeline container over the
+  // window, records the position first and restores it at the end,
+  // and stops the moment the reader scrolls themselves. Typing, an
+  // open composer and Paused gate every step like the auto-refresh
+  // gate; the wall-clock deadline aborts before the next rotation so
+  // the 5-minute cadence is never delayed.
+
+  function persistChunkVisitState() {
+    state.chunkVisitDirty = false;
+    gmSet('chunkVisitState', state.chunkVisitState);
+  }
+
+  function persistChunkVisitStateIfDirty() {
+    if (state.chunkVisitDirty) persistChunkVisitState();
+  }
+
+  // Freeze this load's snapshot from persisted per-chunk state and
+  // seed it into the dedupe set: boundary tweets from the last visit
+  // are then recognized instead of re-captured and re-sent, and the
+  // first snapshot hit means the gap is closed. Runs lazily before
+  // the first ingest so document-start captures cannot race it.
+  function ensureBackfillSnapshot() {
+    var bf = state.backfill;
+    if (!bf || bf.snapshotReady) return;
+    var key = chunkStateKeyForQuery(currentQuery());
+    var entry = sanitizeChunkVisitEntry(key, (state.chunkVisitState || {})[key] || null);
+    if (!entry) entry = sanitizeChunkVisitEntry(key, { key: key });
+    bf.chunkKey = key;
+    bf.snapshot = new Set(entry.seenIds);
+    bf.snapshotSize = entry.seenIds.length;
+    bf.hadSnapshot = entry.seenIds.length > 0;
+    bf.snapshotNewestId = entry.newestSeenId || null;
+    bf.snapshotReady = true;
+    for (var i = 0; i < entry.seenIds.length; i++) state.seen.add(entry.seenIds[i]);
+    if (bf.hadSnapshot) {
+      log('backfill snapshot for chunk', key, ':', bf.snapshotSize, 'seen ids, newest', bf.snapshotNewestId || '-', ', last visit', entry.lastVisitAtMs ? fmtTime(entry.lastVisitAtMs) : '-');
+    }
+  }
+
+  // The timeline's own scroll container when one exists (scrolling it
+  // leaves the window position alone), else null = scroll the window.
+  function findTimelineScroller() {
+    try {
+      var link = document.querySelector('a[href*="/status/"]');
+      var node = link;
+      for (var i = 0; node && i < 12; i++) {
+        node = node.parentElement;
+        if (!node || node === document.documentElement) break;
+        var sh = node.scrollHeight || 0;
+        var ch = node.clientHeight || 0;
+        if (sh > ch + 50) {
+          var cs = null;
+          try { cs = window.getComputedStyle(node); } catch (e) { cs = null; }
+          var oy = cs && cs.overflowY ? cs.overflowY : '';
+          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return node;
+        }
+      }
+    } catch (e) { /* window fallback below */ }
+    return null;
+  }
+
+  function doBackfillScrollStep() {
+    var bf = state.backfill;
+    try {
+      if (bf.scrollerEl) {
+        var step = Math.max(200, Math.floor(((bf.scrollerEl.clientHeight || 600)) * 0.9));
+        bf.scrollerEl.scrollTop = (bf.scrollerEl.scrollTop || 0) + step;
+        bf.scrolledContainer = true;
+        return true;
+      }
+      var winStep = Math.max(200, Math.floor(((window.innerHeight || 600)) * 0.9));
+      var pw = pageWindow();
+      if (pw && typeof pw.scrollBy === 'function') pw.scrollBy(0, winStep);
+      else window.scrollBy(0, winStep);
+      bf.scrolledWindow = true;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Put the viewport back where the reader left it. When the reader
+  // scrolled themselves the backfill already aborted and their
+  // position wins — never yank it back.
+  function restoreBackfillScroll() {
+    var bf = state.backfill;
+    if (bf.userScrolled) return;
+    try {
+      if (bf.scrollerEl && bf.scrolledContainer) bf.scrollerEl.scrollTop = bf.savedContainerTop || 0;
+    } catch (e) { /* container gone with the page */ }
+    if (bf.scrolledWindow) {
+      try {
+        var pw = pageWindow();
+        if (pw && typeof pw.scrollTo === 'function') pw.scrollTo(0, bf.savedWindowY || 0);
+        else window.scrollTo(0, bf.savedWindowY || 0);
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  function onBackfillUserInput() {
+    if (state.backfill && state.backfill.running) state.backfill.userScrolled = true;
+  }
+
+  function onBackfillUserInputKey(ev) {
+    if (!state.backfill || !state.backfill.running) return;
+    var k = ev && ev.key ? String(ev.key) : '';
+    if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'PageDown' || k === 'PageUp' || k === ' ' || k === 'End' || k === 'Home') {
+      onBackfillUserInput();
+    }
+  }
+
+  function attachBackfillInputListeners() {
+    var bf = state.backfill;
+    if (!bf || bf.listenersOn) return;
+    bf.listenersOn = true;
+    try {
+      window.addEventListener('wheel', onBackfillUserInput, { passive: true });
+      window.addEventListener('touchmove', onBackfillUserInput, { passive: true });
+      window.addEventListener('touchstart', onBackfillUserInput, { passive: true });
+      window.addEventListener('keydown', onBackfillUserInputKey);
+    } catch (e) { /* abort-on-input is best-effort; caps still bound the run */ }
+  }
+
+  function detachBackfillInputListeners() {
+    var bf = state.backfill;
+    if (!bf || !bf.listenersOn) return;
+    bf.listenersOn = false;
+    try {
+      window.removeEventListener('wheel', onBackfillUserInput);
+      window.removeEventListener('touchmove', onBackfillUserInput);
+      window.removeEventListener('touchstart', onBackfillUserInput);
+      window.removeEventListener('keydown', onBackfillUserInputKey);
+    } catch (e) { /* listeners die with the page anyway */ }
+  }
+
+  function currentBackfillSummary() {
+    var bf = state.backfill;
+    if (!bf) return null;
+    if (bf.running) return { status: bf.status === 'waiting' ? 'waiting' : 'running', newCount: bf.newCount };
+    if (bf.status === 'done' && bf.outcome) return { status: 'done', outcome: bf.outcome, newCount: bf.newCount };
+    return null;
+  }
+
+  function scheduleBackfillTick() {
+    var bf = state.backfill;
+    if (bf.timer) clearTimeout(bf.timer);
+    bf.timer = setTimeout(backfillTick, BACKFILL_STEP_MS);
+  }
+
+  function scheduleBackfillStart() {
+    var bf = state.backfill;
+    if (!bf || bf.started) return;
+    if (bf.startTimer) clearTimeout(bf.startTimer);
+    bf.startTimer = setTimeout(function () {
+      bf.startTimer = null;
+      startBackfill();
+    }, BACKFILL_START_DELAY_MS);
+  }
+
+  function startBackfill() {
+    var bf = state.backfill;
+    if (!bf || bf.started || bf.running) return;
+    ensureBackfillSnapshot();
+    bf.started = true;
+    if (bf.initialGapClosed) {
+      log('backfill: gap already closed by the initial capture for chunk', bf.chunkKey, '(' + bf.snapshotSize + ' seen ids); no scrolling needed');
+      finishBackfill('gap-closed');
+      return;
+    }
+    bf.running = true;
+    bf.status = 'running';
+    bf.phase = 'scrolling';
+    bf.startAtMs = Date.now();
+    bf.lastStepAtMs = bf.startAtMs;
+    bf.gapHit = false;
+    bf.userScrolled = false;
+    bf.newCount = 0;
+    bf.activeMs = 0;
+    bf.noProgressSteps = 0;
+    bf.countAtLastStep = 0;
+    bf.stepsDone = 0;
+    bf.lastWait = false;
+    bf.outcome = null;
+    bf.scrollerEl = findTimelineScroller();
+    try { bf.savedWindowY = pageWindow().scrollY || window.scrollY || 0; } catch (e) { bf.savedWindowY = 0; }
+    bf.savedContainerTop = bf.scrollerEl ? (bf.scrollerEl.scrollTop || 0) : 0;
+    bf.scrolledWindow = false;
+    bf.scrolledContainer = false;
+    attachBackfillInputListeners();
+    log('backfill start: chunk', bf.chunkKey, '| snapshot', bf.snapshotSize, 'seen, newest', bf.snapshotNewestId || '-', '| scroller', bf.scrollerEl ? 'timeline container' : 'window');
+    updatePanel();
+    scheduleBackfillTick();
+  }
+
+  function backfillTick() {
+    var bf = state.backfill;
+    bf.timer = null;
+    if (!bf.running) return;
+    var now = Date.now();
+    if (!bf.lastWait) bf.activeMs = accrueBackfillActiveMs(bf.activeMs, bf.lastStepAtMs, now);
+    bf.lastStepAtMs = now;
+    // Yield of the previous scroll step (first tick has none yet):
+    // a step that produced no fresh tweet and no boundary hit counts
+    // toward the no-progress stop (end of the timeline).
+    if (bf.stepsDone > 0 && !bf.gapHit) {
+      if (bf.newCount > bf.countAtLastStep) bf.noProgressSteps = 0;
+      else bf.noProgressSteps += 1;
+    }
+    var decision = decideBackfillStep({
+      newCount: bf.newCount,
+      activeMs: bf.activeMs,
+      nowMs: now,
+      deadlineMs: backfillDeadlineMs(state.nextReloadAt, bf.startAtMs),
+      snapshotHit: bf.gapHit,
+      noProgressSteps: bf.noProgressSteps,
+      userScrolled: bf.userScrolled,
+      navigating: !!(state.navigating || state.reloadPending),
+      paused: settings.paused,
+      typing: isUserTyping(),
+      composerOpen: isComposerOrModalOpen()
+    });
+    if (decision.action === 'finish') { finishBackfill(decision.outcome); return; }
+    if (decision.action === 'wait') {
+      if (bf.status !== 'waiting') {
+        bf.status = 'waiting';
+        log('backfill waiting: typing or composer open');
+        updatePanel();
+      }
+      bf.lastWait = true;
+      scheduleBackfillTick();
+      return;
+    }
+    bf.lastWait = false;
+    bf.status = 'running';
+    var scrolled = doBackfillScrollStep();
+    bf.stepsDone += 1;
+    bf.countAtLastStep = bf.newCount;
+    // Same DOM path as live capture: pagination renders are picked
+    // up here at once, and via the observer/interval afterwards.
+    if (scrolled) { try { scanDom(); } catch (e) { /* next scheduled scan still runs */ } }
+    updatePanel();
+    scheduleBackfillTick();
+  }
+
+  function finishBackfill(outcome) {
+    var bf = state.backfill;
+    if (bf.timer) { clearTimeout(bf.timer); bf.timer = null; }
+    if (bf.startTimer) { clearTimeout(bf.startTimer); bf.startTimer = null; }
+    var wasRunning = bf.running;
+    bf.running = false;
+    bf.started = true;
+    bf.status = 'done';
+    bf.phase = 'done';
+    bf.outcome = outcome;
+    detachBackfillInputListeners();
+    if (wasRunning) restoreBackfillScroll();
+    var summary = {
+      outcome: outcome,
+      newCount: bf.newCount,
+      atMs: Date.now(),
+      durationMs: bf.startAtMs ? (Date.now() - bf.startAtMs) : 0
+    };
+    state.chunkVisitState = recordChunkBackfill(state.chunkVisitState, bf.chunkKey, summary, Date.now());
+    state.chunkVisitDirty = true;
+    persistChunkVisitState();
+    var health = evaluateBackfillHealth({
+      zeroStreak: state.backfillZeroStreak,
+      outcome: outcome,
+      newCount: bf.newCount,
+      hadSnapshot: bf.hadSnapshot,
+      paused: settings.paused
+    });
+    if (health.zeroStreak !== state.backfillZeroStreak) {
+      state.backfillZeroStreak = health.zeroStreak;
+      gmSet('backfillZeroStreak', health.zeroStreak);
+      if (health.warn) log('backfill health:', health.warning);
+    }
+    log('backfill done: chunk', bf.chunkKey, '| ' + formatBackfillLabel({ status: 'done', outcome: outcome, newCount: bf.newCount }));
+    updatePanel();
+  }
+
+  // SPA navigation onto a different chunk (no page load): stop the
+  // old run, re-freeze the snapshot for the new chunk key and
+  // backfill it like a fresh load.
+  function restartBackfillForChunkChange() {
+    var bf = state.backfill;
+    if (!bf || !bf.snapshotReady) return;
+    if (chunkStateKeyForQuery(currentQuery()) === bf.chunkKey) return;
+    if (bf.timer) { clearTimeout(bf.timer); bf.timer = null; }
+    if (bf.startTimer) { clearTimeout(bf.startTimer); bf.startTimer = null; }
+    var wasRunning = bf.running;
+    bf.running = false;
+    detachBackfillInputListeners();
+    if (wasRunning) restoreBackfillScroll();
+    persistChunkVisitStateIfDirty();
+    bf.status = 'idle';
+    bf.phase = 'initial';
+    bf.started = false;
+    bf.snapshotReady = false;
+    bf.snapshot = new Set();
+    bf.snapshotSize = 0;
+    bf.hadSnapshot = false;
+    bf.snapshotNewestId = null;
+    bf.initialGapClosed = false;
+    bf.gapHit = false;
+    bf.userScrolled = false;
+    bf.newCount = 0;
+    bf.activeMs = 0;
+    bf.noProgressSteps = 0;
+    bf.countAtLastStep = 0;
+    bf.stepsDone = 0;
+    bf.lastStepAtMs = null;
+    bf.lastWait = false;
+    bf.startAtMs = null;
+    bf.outcome = null;
+    bf.scrollerEl = null;
+    bf.scrolledWindow = false;
+    bf.scrolledContainer = false;
+    ensureBackfillSnapshot();
+    scheduleBackfillStart();
+    log('backfill: chunk changed to', bf.chunkKey, '; snapshot re-frozen with', bf.snapshotSize, 'seen ids');
+    updatePanel();
+  }
+
   // ================= AUTO-REFRESH =================
   // Background-tolerant by design: reloads are allowed while hidden.
   // A minimized window is a hidden document and Chrome throttles its
@@ -2039,6 +2728,9 @@
   }
 
   function checkAutoRefresh() {
+    // Per-chunk backfill state dirtied by captures persists on this
+    // tick (and at backfill finish / before navigation / unload).
+    persistChunkVisitStateIfDirty();
     // Navigation watchdog (AH-2277): if a navigation/reload set its
     // flags but no page load followed within NAV_WATCHDOG_MS, the
     // navigation did not land (e.g. sandbox location.href no-op).
@@ -2162,7 +2854,7 @@
 
     var body = makeEl('div');
     var rows = {};
-    [['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation']].forEach(function (pair) {
+    [['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation'], ['Backfill', 'backfill']].forEach(function (pair) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
@@ -2387,6 +3079,16 @@
       r.nextRotation.textContent = nextState.label;
       r.nextRotation.title = nextState.queryLabel;
     }
+    // Backfill outcome (AH-2289): new count plus how the run ended
+    // (gap closed / capped / aborted), from the same summary the
+    // console log line uses. Tooltip names the chunk + snapshot size.
+    if (r.backfill) {
+      r.backfill.textContent = formatBackfillLabel(currentBackfillSummary());
+      var bfPanel = state.backfill;
+      r.backfill.title = bfPanel && bfPanel.chunkKey
+        ? ('chunk ' + bfPanel.chunkKey + ' · snapshot ' + bfPanel.snapshotSize + ' seen · newest ' + (bfPanel.snapshotNewestId || '-'))
+        : '';
+    }
     // Match state (AH-2274): show the chunk this page actually matched,
     // or "unmatched" with the page query plus the persisted chunk the
     // next refresh will rotate from — never silently display the
@@ -2408,6 +3110,7 @@
       var warnings = buildPanelWarnings({
         stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
         captureWarning: captureHealthWarning(state.zeroCaptureStreak),
+        backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
         unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
         updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion)
       });
@@ -2468,13 +3171,18 @@
     // fetch only, never blocking capture.
     checkForUpdate();
     state.versionTimer = setInterval(checkForUpdate, VERSION_CHECK_MS);
+    // Scroll-backfill (AH-2289): freeze the snapshot (seeded into
+    // dedupe) and start scrolling once the initial capture settles.
+    ensureBackfillSnapshot();
+    scheduleBackfillStart();
+    try { window.addEventListener('beforeunload', persistChunkVisitStateIfDirty); } catch (e) { /* best effort */ }
     // X is a single-page app: refresh the panel query when it navigates.
     try {
       var origPush = history.pushState;
-      history.pushState = function () { var r = origPush.apply(this, arguments); updatePanel(); schedulePostNavCheck(2500); return r; };
+      history.pushState = function () { var r = origPush.apply(this, arguments); updatePanel(); restartBackfillForChunkChange(); schedulePostNavCheck(2500); return r; };
       var origReplace = history.replaceState;
-      history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); schedulePostNavCheck(2500); return r; };
-      window.addEventListener('popstate', updatePanel);
+      history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); restartBackfillForChunkChange(); schedulePostNavCheck(2500); return r; };
+      window.addEventListener('popstate', function () { updatePanel(); restartBackfillForChunkChange(); });
     } catch (e) { /* navigation hooks are best effort */ }
     log('ready. version:', formatVersionLabel(SCRIPT_VERSION), '| queries:', settings.queries.join(', '), '| queries source:', state.queriesSource || 'local default', '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length, '| update:', describeUpdateWarning(SCRIPT_VERSION, state.latestVersion) || 'current');
   }

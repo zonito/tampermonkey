@@ -21,7 +21,7 @@ explicitly not in this script.
   sent, queued, last capture time and source, collector status, plus
   auto-refresh
   state (on/off and interval, last refresh, next refresh, visible/hidden,
-  the last rotation attempt, the next rotation target, and the last
+  the last rotation attempt, the next rotation target, the backfill outcome, and the last
   refresh/skip log line). Only three primary controls sit under the
   rows — Pause/Resume, Auto-refresh ON/OFF and one interval dropdown
   (5/10/15 min). Both URL settings hide behind the collapsed
@@ -31,7 +31,7 @@ explicitly not in this script.
   Long values (chunk match, query source) wrap in full in the wider
   panel instead of truncating. Since v0.3.6 an amber warning box
   (hidden when all is well) surfaces stall / capture-health /
-  unmatched / update warnings in plain words, and the rotation
+  backfill-health / unmatched / update warnings in plain words, and the rotation
   journal (last 3 attempts with outcomes) sits behind `?`.
 - Auto-refresh (v0.2.0, default ON at 10 minutes): reloads the search
   page on a timestamp deadline so the feed keeps capturing while the
@@ -88,6 +88,22 @@ explicitly not in this script.
   warn about a likely X layout change. Every AH-2287 row and all
   capture behaviour (read-only, dedupe, queue+retry, cadence,
   server-driven queries) are unchanged. See "Robustness guards"
+  below.
+- Scroll-backfill after rotation (v0.3.7, AH-2289): rotation visits
+  each chunk once per cycle (~15 min at 3 chunks × 5 min visible),
+  but a fresh page shows only the newest ~20 tweets, so anything
+  posted while the chunk was unobserved and already scrolled past
+  the viewport was never captured. After every load (rotation,
+  manual reload, first load) the collector now scrolls the timeline
+  down in steps until the first already-seen tweet id appears or a
+  cap hits. See "Scroll-backfill after rotation" below.
+- Scroll-backfill (v0.3.7, AH-2289): after every load/rotation, once
+  the initial capture settles, the timeline scrolls down in steps
+  until an already-seen tweet id proves the gap closed (`42 new,
+  gap closed`), capped at 100 new tweets / 30s of active scrolling /
+  the rotation deadline. Busy chunks scroll more, quiet chunks stop
+  at once, and tweets posted while a chunk was unobserved (~15 min)
+  are no longer lost past the first viewport. See "Scroll-backfill"
   below.
 
 ## What it never does
@@ -280,6 +296,60 @@ Behaviour:
     warns `No captures in 2 refreshes, check X layout change` — the
     15 Dec rename-outage pattern. Any capture resets the streak;
     paused or stale-query sessions leave it untouched.
+- Scroll-backfill after rotation (v0.3.7, AH-2289):
+  - Per-chunk visit state: each chunk key (its ticker set, AH-2274
+    normalization) persists in GM storage (`chunkVisitState`): last
+    visit time, newest seen tweet id, and the most recent 500 seen
+    ids in capture order. Fresh captures update it under the chunk
+    being visited; it persists on the refresh tick, at backfill
+    finish, before navigation, and on unload.
+  - Snapshot freeze: on load the current chunk's seen ids are frozen
+    as the backfill snapshot and seeded into the dedupe set, so
+    boundary tweets from the last visit are recognized instead of
+    re-captured and re-sent. The snapshot never changes during the
+    load, which is what makes "first already-seen id" exact.
+  - The scroll: ~4s after load (initial capture settled), steps of
+    ~0.9 viewport every ~1.2s. Each step scrolls the timeline
+    container when one is found (window position untouched), else
+    the window via the page window; the starting position is saved
+    and restored at the end. If the reader scrolls themselves
+    (wheel/touch/scroll keys), the run aborts at once and their
+    position is kept. A quiet chunk whose first viewport already
+    reaches seen tweets never scrolls at all.
+  - Stop conditions, whichever first: a snapshot id appears
+    (`gap closed`); 100 newly captured tweets (`capped at 100 new`);
+    30s of active scrolling (`time cap (30s)` — timer-throttle gaps
+    count at most 3s per step, so a hidden tab's ~1/min timers do
+    not burn the budget); 3 steps with no new tweet (`end of
+    timeline`); or the wall-clock deadline 10s before the next
+    auto-refresh (`aborted before refresh`) so rotation is never
+    delayed. The backfill always finishes or aborts inside the
+    current 5-minute window.
+  - Gates: never scrolls while the user is typing or a composer/
+    modal is open (the run waits, panel `waiting (typing)`, then
+    resumes), while Paused (`stopped (paused)`), or while a
+    navigation/reload is pending.
+  - Same capture paths: scrolling only triggers X's own pagination.
+    Tweets still arrive via the GraphQL interceptor and the DOM
+    fallback into the same dedupe, queue+retry and send path — the
+    backfill adds no fetches and no send path of its own.
+  - Observation: the panel Backfill row (after Next rotation) shows
+    e.g. `42 new, gap closed` or `capped at 100 new` (tooltip: chunk
+    key, snapshot size, newest snapshot id); the console logs
+    `backfill start:` / `backfill done:` with the same text. An SPA
+    navigation onto a different chunk re-freezes the snapshot and
+    backfills that chunk like a fresh load.
+  - Backfill health (AH-2288 pattern): a visit that scrolled with a
+    snapshot present, found 0 new tweets and never closed the gap
+    increments a persisted streak; at 2 the warning box shows
+    `Backfill found no new tweets in 2 visits, check X layout
+    change`. Quiet chunks (gap closed at once), first-ever visits
+    (no snapshot), user take-overs and paused sessions reset or
+    leave the streak untouched, so it only fires on a likely
+    pagination/layout break.
+  - First visit to a chunk has no snapshot: the run scrolls until
+    the tweet cap or the end of the timeline, establishing the
+    baseline the next visit measures its gap against.
 - The AH-2166 deterministic pre-filter on the server reads this same
   ticker set; the collector fetch and the pre-filter share one source.
 
@@ -332,6 +402,22 @@ Manual test (Zonito, with Varuna running):
    attempts recovery on its own; two capture-less refreshes with
    healthy queries show `No captures in 2 refreshes, check X layout
    change`.
+8. Backfill evidence (v0.3.7, AH-2289): update Tampermonkey from the
+   raw URL (panel Version reads `v0.3.7`) and reload a chunk search.
+   On the first visit to a chunk the Backfill row ends at the tweet
+   cap or `end of timeline` and Captured rises well past the first
+   viewport (~20). Leave through one full rotation cycle (the chunk
+   returns after ~15 min): the Backfill row should read `N new, gap
+   closed` with N matching the tweets posted meanwhile, Captured
+   must include tweets older than the first viewport, and Varuna
+   ingest (`GET /v1/vendors/x/search-feed/status` advancing, scored
+   tweets in the log) shows the same ids with no duplicates resent.
+   A quiet chunk reads `0 new, gap closed` without the page visibly
+   scrolling. While a run scrolls, scroll the mouse wheel yourself:
+   the row reads `stopped (you scrolled)` and the page stays where
+   you put it. Two visits that scroll yet find nothing new surface
+   `Backfill found no new tweets in 2 visits, check X layout
+   change` in the amber box.
 
 ## Collector
 
@@ -345,7 +431,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -443,7 +529,10 @@ a debounced mutation observer. It tries legacy
 markup, so this path needs no testids: link gives id/handle/url, its
 cell gives time and best-effort text). Rows from this path are tagged
 `source: "dom"` and are only added when the GraphQL path has not
-already seen the id. Counts are null on DOM rows.
+already seen the id. Counts are null on DOM rows. The v0.3.7
+scroll-backfill (above) reuses both paths unchanged: its scroll
+steps only trigger X's own pagination, and each step also runs this
+DOM scan; nothing is fetched or parsed by a separate backfill path.
 
 ## Auto-refresh and background tabs
 
@@ -583,7 +672,7 @@ Still unverified:
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 45 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 60 tests, synthetic
 fixtures only (invented ids, handles and text; synthetic timestamps for
 auto-refresh, no real X HTML, no credentials) plus v0.3.4 (AH-2277)
 rotation-attempt records, same-URL detection, the 60s watchdog
@@ -591,7 +680,13 @@ decision, the post-navigation retry decision, and v0.3.5 (AH-2287)
 panel helpers (version label, next-rotation target, short/details
 notes) with wiring guards for the collapsed settings section, the
 interval dropdown, the Download JSON text link, and wrapped
-(non-truncating) panel values. Covers GraphQL parsing
+(non-truncating) panel values, plus v0.3.6 (AH-2288) stall/journal/
+update/health helpers and v0.3.7 (AH-2289) backfill helpers
+(chunk-state keys, 19-digit id ordering, per-chunk seen-id caps,
+step decision priorities, active-time accrual under throttling, a
+synthetic drain closing a 62-tweet gap at exactly 42 backfilled,
+and wiring guards for snapshot seeding, container-first scrolling
+with restore, user-scroll abort, and the rotation deadline). Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
 enqueue/ack, retry backoff, payload shape, query watching, malformed
 payloads, the DOM fallback with stub elements, and (v0.2.0) the
