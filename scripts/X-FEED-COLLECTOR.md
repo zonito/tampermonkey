@@ -20,8 +20,8 @@ explicitly not in this script.
   source, generated time, ticker count, captured,
   sent, queued, last capture time and source, collector status, collector
   URL setting, Download JSON button, Pause/Resume, plus auto-refresh
-  state (on/off and interval, last refresh, next refresh, visible/hidden
-  and the last refresh/skip log line).
+  state (on/off and interval, last refresh, next refresh, visible/hidden,
+  the last rotation attempt, and the last refresh/skip log line).
 - Auto-refresh (v0.2.0, default ON at 10 minutes): reloads the search
   page on a timestamp deadline so the feed keeps capturing while the
   window is minimized or in the background. Minimized running is
@@ -45,6 +45,15 @@ explicitly not in this script.
   matches its chunk. On a page matching no chunk, the next refresh
   rotates from the persisted chunk instead of plain-reloading in
   place, and the panel shows `unmatched` instead of silently pinning.
+- Rotation navigation fix (v0.3.4, AH-2277): v0.3.3 computed the right
+  target but the tab kept reloading onto the same chunk — the
+  sandbox `window.location.href` silently did not navigate the real
+  page. Navigation now goes through `unsafeWindow` (window fallback),
+  every attempt is persisted before navigating and shown in the
+  panel Last rotation row, a target equal to the current URL is
+  skipped, a 60s watchdog resets stuck navigating/reloadPending
+  flags, and a post-navigation self-check re-navigates to the
+  expected chunk (max 2 retries) if the landed page is wrong.
 
 ## What it never does
 
@@ -156,6 +165,38 @@ Behaviour:
   instead of plain-reloading the same page. One unmatched page can
   therefore never pin the tab on one chunk. Single-chunk configs
   still plain-reload.
+- Rotation attempts are observable (v0.3.4, AH-2277): before any
+  chunk navigation, the script persists the attempt (from chunk,
+  next chunk, target URL, timestamp, where) to GM storage and logs
+  it (`rotation attempt persisted: ...`). The panel Last rotation
+  row shows that record and survives the reload, so a rotation that
+  fails to land is visible without DevTools Preserve log: compare
+  the Last rotation target chunk with the Chunk row after the
+  refresh. The full target URL is the row's tooltip.
+- Navigation goes through the page window (v0.3.4, AH-2277): the
+  script sets `unsafeWindow.location.href` (falling back to
+  `window.location.href`), the same reason fetch/XHR patching uses
+  `unsafeWindow` — the Tampermonkey sandbox window's `location`
+  does not navigate the real page, which is why v0.3.3 refreshes
+  kept landing back on the same query. Plain reloads likewise use
+  the page window. If the target URL is already the current page
+  (same origin/path and ticker set), the navigation is skipped
+  instead of flagging a no-op navigation.
+- Stuck-navigation watchdog (v0.3.4, AH-2277): if a
+  navigation/reload sets its flags but no page load follows within
+  60 seconds, the tick resets `navigating`/`reloadPending`, logs
+  `navigation watchdog: no page load within ...`, and retries on
+  the 30-second skip cadence — one stuck navigation can never
+  silently kill every later refresh.
+- Post-navigation self-check (v0.3.4, AH-2277): the rotation stores
+  the expected chunk in GM storage. A few seconds after each load
+  (and after SPA `pushState`/`replaceState`), the script compares
+  the page's matched chunk with the expected one: a match clears
+  the expectation (`post-navigation check OK`); a mismatch
+  re-navigates to the expected chunk (`post-navigation self-check
+  retry 1/2`, `2/2`) and then gives up loudly instead of looping.
+  Typing or an open composer defers the check without consuming a
+  retry.
 - The AH-2166 deterministic pre-filter on the server reads this same
   ticker set; the collector fetch and the pre-filter share one source.
 
@@ -179,6 +220,14 @@ Manual test (Zonito, with Varuna running):
    (panel log: `rotation fallback`) instead of reloading in place.
    Then watch two full cycles `1 -> 2 -> 3 -> 1` with `Chunk`
    showing the correct `n/N` each time.
+6. Rotation evidence (v0.3.4, AH-2277): at each refresh the panel
+   Last rotation row shows the persisted attempt (e.g. `3/3 -> 1/3`
+   with its time and where; hover for the target URL) and the Chunk
+   row after the reload must show that target chunk. If Chunk stays
+   on the old chunk instead, the Last rotation row plus the
+   `post-navigation check` log lines are the diagnosis — no Preserve
+   log needed. Confirm two full cycles `1 -> 2 -> 3 -> 1` and that
+   tweets from all three chunks reach Varuna ingest.
 
 ## Collector
 
@@ -191,7 +240,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -429,9 +478,11 @@ Still unverified:
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 32 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 43 tests, synthetic
 fixtures only (invented ids, handles and text; synthetic timestamps for
-auto-refresh, no real X HTML, no credentials). Covers GraphQL parsing
+auto-refresh, no real X HTML, no credentials) plus v0.3.4 (AH-2277)
+rotation-attempt records, same-URL detection, the 60s watchdog
+decision, and the post-navigation retry decision. Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
 enqueue/ack, retry backoff, payload shape, query watching, malformed
 payloads, the DOM fallback with stub elements, and (v0.2.0) the

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.3
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
+// @version      0.3.4
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,7 +30,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.3';
+  var SCRIPT_VERSION = '0.3.4';
   // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
   // @connect 127.0.0.1 above covers this host; the panel URL setting
   // still overrides for the standalone test collector on port 8765.
@@ -693,6 +693,104 @@
     return n;
   }
 
+  // ---- Rotation navigation hardening (AH-2277) ----
+  // v0.3.3 computed the right rotation target live, but the tab still
+  // reloaded onto the same query every refresh: the navigation itself
+  // (window.location.href from the Tampermonkey sandbox) silently did
+  // not land, and with the console clearing on navigation the failed
+  // decision was unobservable. These pure helpers make every attempt
+  // observable (persisted before navigating, shown in the panel) and
+  // self-healing (same-URL skip, 60s stuck-flag watchdog, and a
+  // post-navigation check that re-navigates to the expected chunk).
+  var NAV_WATCHDOG_MS = 60 * 1000;
+  var MAX_POSTNAV_RETRIES = 2;
+
+  // One rotation attempt record: from chunk, next chunk, target URL,
+  // timestamp and where. Persisted to GM storage BEFORE navigating so
+  // the evidence survives the reload. Returns null on invalid input.
+  function buildRotationAttempt(input) {
+    var o = input || {};
+    if (o.nextIndex === null || o.nextIndex === undefined || o.nextIndex === '') return null;
+    var nextIndex = Math.floor(Number(o.nextIndex));
+    var fromIndex = Math.floor(Number(o.fromIndex));
+    var targetUrl = String(o.targetUrl || '').trim();
+    if (!(nextIndex >= 0) || !targetUrl) return null;
+    if (!(fromIndex >= 0)) fromIndex = nextIndex;
+    var retries = Math.floor(Number(o.retries));
+    if (!(retries >= 0)) retries = 0;
+    var atMs = Number(o.nowMs);
+    if (!(atMs > 0)) atMs = Date.now();
+    return {
+      fromIndex: fromIndex,
+      nextIndex: nextIndex,
+      targetUrl: targetUrl,
+      where: String(o.where || 'rotation'),
+      atMs: atMs,
+      retries: retries
+    };
+  }
+
+  // Panel label for the last persisted attempt: chunks, time, where.
+  // The full target URL stays in the persisted record and the log.
+  function formatRotationAttempt(attempt, chunkCount) {
+    if (!attempt || !(attempt.nextIndex >= 0)) return '-';
+    var n = Number(chunkCount) || 0;
+    var label = (Number(attempt.fromIndex) + 1) + '/' + n + ' -> ' + (Number(attempt.nextIndex) + 1) + '/' + n;
+    var when = '';
+    try { when = new Date(Number(attempt.atMs)).toLocaleTimeString(); } catch (e) { when = ''; }
+    var where = String(attempt.where || '');
+    return label + (when ? ' · ' + when : '') + (where ? ' · ' + where : '');
+  }
+
+  // True when the target URL is the page already showing: same origin
+  // and path, and the same ticker set in q (AH-2274 normalization, so
+  // a lowercase-or address bar counts as the same chunk). Navigating
+  // to the current URL must be skipped instead of setting the
+  // navigating flag on a no-op (AH-2277).
+  function urlsEquivalentForNavigation(currentHref, targetUrl) {
+    var a = String(currentHref || '').trim();
+    var b = String(targetUrl || '').trim();
+    if (!a || !b) return false;
+    try {
+      var ua = new URL(a);
+      var ub = new URL(b);
+      if (ua.origin !== ub.origin || ua.pathname !== ub.pathname) return false;
+      return tickerSetsEqual(
+        tickerSetFromQuery(ua.searchParams.get('q') || ''),
+        tickerSetFromQuery(ub.searchParams.get('q') || '')
+      );
+    } catch (e) {
+      var norm = function (s) { return s.replace(/\/+$/, ''); };
+      return norm(a) === norm(b);
+    }
+  }
+
+  // Watchdog decision: a navigation that produced no page load within
+  // NAV_WATCHDOG_MS is stuck; its flags must reset so one failed
+  // navigation can never silently kill every later refresh (AH-2277).
+  function shouldResetStuckNav(nowMs, startedAtMs) {
+    if (!startedAtMs) return false;
+    return (Number(nowMs) - Number(startedAtMs)) >= NAV_WATCHDOG_MS;
+  }
+
+  // Post-navigation self-check decision (AH-2277). The rotation wrote
+  // the expected chunk to GM storage; on load the page's matched chunk
+  // is compared: equal means landed (clear, retries reset), different
+  // means re-navigate to the expected chunk until MAX_POSTNAV_RETRIES
+  // is exhausted, then give up loudly instead of looping forever.
+  function decidePostNavCheck(expectedIndex, matchedIndex, retriesUsed) {
+    if (expectedIndex === null || expectedIndex === undefined || expectedIndex === '') {
+      return { action: 'clear', landed: false, retries: 0 };
+    }
+    var exp = Math.floor(Number(expectedIndex));
+    if (!(exp >= 0)) return { action: 'clear', landed: false, retries: 0 };
+    if (Number(matchedIndex) === exp) return { action: 'clear', landed: true, retries: 0 };
+    var used = Math.floor(Number(retriesUsed));
+    if (!(used >= 0)) used = 0;
+    if (used >= MAX_POSTNAV_RETRIES) return { action: 'giveup', landed: false, retries: used };
+    return { action: 'navigate', landed: false, retries: used + 1 };
+  }
+
   // ================= PARSER END =================
 
   // ================= BROWSER SECTION =================
@@ -760,6 +858,9 @@
     chunkIndex: 0,
     pendingNavigate: false,
     navigating: false,
+    navStartedAt: null,
+    lastRotationAttempt: null,
+    expectedChunk: null,
     queriesTimer: null
   };
 
@@ -779,6 +880,13 @@
       state.chunkIndex = Number(gmGet('chunkIndex', 0)) || 0;
     }
   } catch (e) { /* default queries stand */ }
+
+  // Restore the last rotation attempt + expected chunk (AH-2277) so the
+  // panel row and the post-navigation self-check survive the reload.
+  try {
+    state.lastRotationAttempt = gmGet('lastRotationAttempt', null);
+    state.expectedChunk = gmGet('expectedChunk', null);
+  } catch (e) { /* no attempt recorded yet */ }
 
   // Restore the unsent queue so a reload never silently loses tweets.
   try {
@@ -866,15 +974,155 @@
     });
   }
 
-  function navigateToQuery(query, where) {
+  // The real page window (AH-2277): Tampermonkey sandbox
+  // window.location.href silently does not navigate the page — the
+  // same reason fetch/XHR patching targets unsafeWindow. Navigation
+  // and reload go through unsafeWindow with a window fallback.
+  function pageWindow() {
+    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) return unsafeWindow; } catch (e) { /* window fallback */ }
+    return window;
+  }
+
+  // Persist one rotation attempt BEFORE navigating (AH-2277): the
+  // record (from chunk, next chunk, target URL, timestamp, where)
+  // survives the reload, drives the panel row, and its nextIndex
+  // becomes the expected chunk for the post-navigation self-check.
+  function persistRotationAttempt(attempt) {
+    if (!attempt) return;
+    state.lastRotationAttempt = attempt;
+    gmSet('lastRotationAttempt', attempt);
+    state.expectedChunk = {
+      index: attempt.nextIndex,
+      retries: attempt.retries || 0,
+      targetUrl: attempt.targetUrl,
+      atMs: attempt.atMs,
+      fromIndex: attempt.fromIndex,
+      where: attempt.where
+    };
+    gmSet('expectedChunk', state.expectedChunk);
+    log('rotation attempt persisted:', formatRotationAttempt(attempt, (settings.queries || []).length), attempt.targetUrl);
+    updatePanel();
+  }
+
+  function clearExpectedChunk() {
+    state.expectedChunk = null;
+    gmSet('expectedChunk', null);
+  }
+
+  var postNavTimer = null;
+  function schedulePostNavCheck(delayMs) {
+    if (postNavTimer) clearTimeout(postNavTimer);
+    postNavTimer = setTimeout(function () {
+      postNavTimer = null;
+      checkPostNavigation('scheduled');
+    }, (typeof delayMs === 'number') ? delayMs : 2500);
+  }
+
+  // Post-navigation self-check (AH-2277): if the GM-stored expected
+  // chunk differs from the chunk this page actually matched, the
+  // navigation did not land — re-navigate to the expected chunk (max
+  // MAX_POSTNAV_RETRIES per cycle) and log it. A match clears the
+  // expectation and resets retries. Typing/composer defers without
+  // consuming a retry.
+  function checkPostNavigation(where) {
+    var exp = state.expectedChunk || gmGet('expectedChunk', null);
+    if (!exp || !(Number(exp.index) >= 0)) return;
+    var chunks = settings.queries || [];
+    if (exp.index >= chunks.length) {
+      log('post-navigation check (' + where + '): expected chunk ' + (exp.index + 1) + ' no longer exists (only ' + chunks.length + ' chunks); clearing expectation');
+      clearExpectedChunk();
+      return;
+    }
+    if (isUserTyping() || isComposerOrModalOpen()) {
+      log('post-navigation check deferred (typing or composer open)');
+      schedulePostNavCheck(30000);
+      return;
+    }
+    var matched = chunkIndexForQuery(currentQuery(), chunks);
+    var decision = decidePostNavCheck(exp.index, matched, exp.retries || 0);
+    if (decision.action === 'clear') {
+      clearExpectedChunk();
+      if (decision.landed) {
+        log('post-navigation check OK: landed on expected chunk', exp.index + 1 + '/' + chunks.length, '(' + where + ')');
+        setRefreshLog('Rotation landed on chunk ' + (exp.index + 1) + '/' + chunks.length + ' (' + where + ')');
+      }
+      updatePanel();
+      return;
+    }
+    if (decision.action === 'giveup') {
+      log('post-navigation check FAILED: expected chunk', exp.index + 1 + '/' + chunks.length,
+        'but page matched', matched >= 0 ? (matched + 1 + '/' + chunks.length) : 'no chunk',
+        '(' + currentQuery() + '); exhausted ' + MAX_POSTNAV_RETRIES + ' retries, giving up');
+      setRefreshLog('Rotation did not land on chunk ' + (exp.index + 1) + '/' + chunks.length + ' after ' + MAX_POSTNAV_RETRIES + ' retries; see last rotation row');
+      clearExpectedChunk();
+      updatePanel();
+      return;
+    }
+    log('post-navigation check (' + where + '): expected chunk', exp.index + 1 + '/' + chunks.length,
+      'but page matched', matched >= 0 ? (matched + 1 + '/' + chunks.length) : 'no chunk',
+      '(' + currentQuery() + '); re-navigating to expected chunk, retry ' + decision.retries + '/' + MAX_POSTNAV_RETRIES);
+    setRefreshLog('Landed on wrong chunk; re-navigating to expected chunk ' + (exp.index + 1) + '/' + chunks.length + ' (retry ' + decision.retries + '/' + MAX_POSTNAV_RETRIES + ')');
+    navigateToQuery(chunks[exp.index], 'post-navigation self-check retry ' + decision.retries,
+      { fromIndex: matched >= 0 ? matched : exp.fromIndex, nextIndex: exp.index, retries: decision.retries });
+    // If the re-navigation is an SPA pushState with no page load, the
+    // landed page never re-runs this check on its own: re-check here.
+    setTimeout(function () { checkPostNavigation('retry-recheck'); }, 10000);
+  }
+
+  function navigateToQuery(query, where, rotation) {
     if (state.navigating) return;
-    state.navigating = true;
     var target = buildSearchUrl(query);
-    log('navigating to server query (' + where + '):', query);
+    var rot = rotation || {};
+    var nextIdx = Math.floor(Number(rot.nextIndex));
+    if (!(nextIdx >= 0)) {
+      var byQuery = chunkIndexForQuery(query, settings.queries || []);
+      nextIdx = byQuery >= 0 ? byQuery : currentChunkIndex();
+    }
+    var fromIdx = Math.floor(Number(rot.fromIndex));
+    if (!(fromIdx >= 0)) fromIdx = currentChunkIndex();
+    // Record the attempt BEFORE navigating so it survives the reload
+    // and is visible in the panel even when the console clears.
+    persistRotationAttempt(buildRotationAttempt({
+      fromIndex: fromIdx,
+      nextIndex: nextIdx,
+      targetUrl: target,
+      where: where,
+      nowMs: Date.now(),
+      retries: Math.floor(Number(rot.retries)) || 0
+    }));
+    var currentHref = '';
+    try { currentHref = pageWindow().location.href || window.location.href; } catch (e) { currentHref = ''; }
+    if (urlsEquivalentForNavigation(currentHref, target)) {
+      // Already on the target chunk: skip the navigation instead of
+      // setting navigating on a no-op, and re-arm the next deadline
+      // (no page load will do it) so the cadence keeps running.
+      log('navigation skipped: target equals current URL (already on chunk', nextIdx + 1 + '):', target);
+      setRefreshLog('Already on chunk ' + (nextIdx + 1) + '/' + (settings.queries || []).length + '; navigation skipped (' + where + ')');
+      clearExpectedChunk();
+      state.navigating = false;
+      state.reloadPending = false;
+      state.navStartedAt = null;
+      if (settings.autoRefresh) {
+        state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+      }
+      updatePanel();
+      return;
+    }
+    state.navigating = true;
+    state.navStartedAt = Date.now();
+    log('navigating to server query (' + where + '):', query, '->', target);
     setRefreshLog('Switching search query (' + where + '); flushing queue first');
     persistQueue();
     flushAllBeforeNavigate().then(function () {
-      try { window.location.href = target; } catch (e) { state.navigating = false; }
+      try {
+        pageWindow().location.href = target;
+      } catch (e) {
+        try { window.location.href = target; } catch (e2) {
+          state.navigating = false;
+          state.navStartedAt = null;
+          log('navigation failed:', e2);
+        }
+      }
     });
   }
 
@@ -912,7 +1160,7 @@
     var idx = currentChunkIndex();
     state.chunkIndex = idx;
     gmSet('chunkIndex', idx);
-    navigateToQuery(settings.queries[idx], 'config changed');
+    navigateToQuery(settings.queries[idx], 'config changed', { fromIndex: idx, nextIndex: idx });
   }
 
   function fetchServerQueries() {
@@ -1279,15 +1527,16 @@
       if (rotation.fallback) {
         log('auto-refresh rotation fallback: page query matches no chunk (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' -> ' + (nextIdx + 1) + '/' + chunks.length);
         setRefreshLog('Page query unmatched (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' to chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
-        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation (unmatched fallback)');
+        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation (unmatched fallback)', rotation);
       } else {
         log('auto-refresh rotating chunk', rotation.fromIndex + 1 + '/' + chunks.length, '->', nextIdx + 1 + '/' + chunks.length);
         setRefreshLog('Rotating search chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
-        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation');
+        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation', rotation);
       }
       return;
     }
     state.reloadPending = true;
+    state.navStartedAt = Date.now();
     var now = Date.now();
     state.lastReloadAt = now;
     gmSet('lastReloadAt', now);
@@ -1295,15 +1544,39 @@
     setRefreshLog('Reloading (' + where + '); queue kept if collector is unreachable');
     persistQueue();
     attemptFlushBeforeReload().then(function () {
-      try { window.location.reload(); } catch (e) { /* reload unavailable in this context */ }
+      // Reload through the page window too (AH-2277): the sandbox
+      // window's reload need not reload the real page.
+      try { pageWindow().location.reload(); } catch (e) {
+        try { window.location.reload(); } catch (e2) { /* reload unavailable in this context */ }
+      }
     });
   }
 
   function checkAutoRefresh() {
+    // Navigation watchdog (AH-2277): if a navigation/reload set its
+    // flags but no page load followed within NAV_WATCHDOG_MS, the
+    // navigation did not land (e.g. sandbox location.href no-op).
+    // Reset the stuck flags and retry on the skip cadence so one
+    // stuck navigation can never silently kill later refreshes.
+    if ((state.navigating || state.reloadPending) && state.navStartedAt &&
+        shouldResetStuckNav(Date.now(), state.navStartedAt)) {
+      var waitedSec = Math.round((Date.now() - state.navStartedAt) / 1000);
+      log('navigation watchdog: no page load within ' + waitedSec + 's; resetting stuck navigating/reloadPending flags',
+        state.lastRotationAttempt ? ('(last attempt: ' + formatRotationAttempt(state.lastRotationAttempt, (settings.queries || []).length) + ' ' + state.lastRotationAttempt.targetUrl + ')') : '');
+      setRefreshLog('Navigation did not land within ' + waitedSec + 's; flags reset, retrying');
+      state.navigating = false;
+      state.reloadPending = false;
+      state.navStartedAt = null;
+      state.nextReloadAt = Date.now() + SKIP_RETRY_MS;
+      if (state.expectedChunk) schedulePostNavCheck(5000);
+      updatePanel();
+      return;
+    }
     if (state.pendingNavigate && !state.navigating) {
       if (!isUserTyping() && !isComposerOrModalOpen()) {
         state.pendingNavigate = false;
-        navigateToQuery(settings.queries[currentChunkIndex()], 'deferred config change');
+        var deferredIdx = currentChunkIndex();
+        navigateToQuery(settings.queries[deferredIdx], 'deferred config change', { fromIndex: deferredIdx, nextIndex: deferredIdx });
         return;
       }
     }
@@ -1403,7 +1676,7 @@
 
     var body = makeEl('div');
     var rows = {};
-    [['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility']].forEach(function (pair) {
+    [['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation']].forEach(function (pair) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
@@ -1557,6 +1830,13 @@
       r.nextRefresh.textContent = !settings.autoRefresh ? 'off' : (state.stopped ? 'stopped' : (state.nextReloadAt ? fmtTime(state.nextReloadAt) : '-'));
     }
     if (r.visibility) r.visibility.textContent = isHiddenDoc() ? 'hidden' : 'visible';
+    // Last rotation attempt (AH-2277): persisted before navigating, so
+    // this row is the evidence that survives the reload — compare its
+    // target chunk with the Chunk row to see whether it landed.
+    if (r.lastRotation) {
+      r.lastRotation.textContent = formatRotationAttempt(state.lastRotationAttempt, (settings.queries || []).length);
+      r.lastRotation.title = state.lastRotationAttempt ? state.lastRotationAttempt.targetUrl : '';
+    }
     // Match state (AH-2274): show the chunk this page actually matched,
     // or "unmatched" with the page query plus the persisted chunk the
     // next refresh will rotate from — never silently display the
@@ -1592,6 +1872,10 @@
         : 'Auto-refresh off');
     }
     updatePanel();
+    // Post-navigation self-check (AH-2277): a few seconds after load
+    // (SPA URL rewrites settle by then) verify the landed chunk is the
+    // expected one; re-navigate if it is not.
+    schedulePostNavCheck(4000);
     state.domTimer = setInterval(scanDom, 10000);
     // Catch already-rendered tweets immediately, then watch for new
     // cells (observer callbacks are not timer-throttled when hidden).
@@ -1609,9 +1893,9 @@
     // X is a single-page app: refresh the panel query when it navigates.
     try {
       var origPush = history.pushState;
-      history.pushState = function () { var r = origPush.apply(this, arguments); updatePanel(); return r; };
+      history.pushState = function () { var r = origPush.apply(this, arguments); updatePanel(); schedulePostNavCheck(2500); return r; };
       var origReplace = history.replaceState;
-      history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); return r; };
+      history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); schedulePostNavCheck(2500); return r; };
       window.addEventListener('popstate', updatePanel);
     } catch (e) { /* navigation hooks are best effort */ }
     log('ready. queries:', settings.queries.join(', '), '| queries source:', state.queriesSource || 'local default', '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length);

@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,9 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.3, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.3/);
-  assert.doesNotMatch(src, /@version\s+0\.3\.2/);
+test('header: search pages only, v0.3.4, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.4/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.3/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -226,7 +226,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.3');
+  assert.equal(payload.version, '0.3.4');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -514,7 +514,8 @@ test('auto-refresh wiring: setInterval deadline tick, hidden allowed, persisted 
   // the gate has no visibility input that could block a hidden reload.
   assert.match(src, /document\.visibilityState === 'hidden'/);
   assert.match(src, /addEventListener\('visibilitychange', onVisibilityChange\)/);
-  assert.match(src, /window\.location\.reload\(\)/);
+  assert.match(src, /pageWindow\(\)\.location\.reload\(\)/);
+  assert.match(src, /window\.location\.reload\(\)/, 'sandbox reload stays only as the fallback');
   // Defaults: ON at 10 minutes, both persisted in GM storage.
   assert.match(src, /autoRefresh: gmGet\('autoRefresh', true\)/);
   assert.match(src, /refreshIntervalMin: normalizeRefreshIntervalMin\(gmGet\('refreshIntervalMin', DEFAULT_REFRESH_INTERVAL_MIN\)\)/);
@@ -733,4 +734,111 @@ test('server queries wiring: fetch on load + interval, fallback never clears, pa
   assert.match(src, /buildSearchUrl\(query\)/);
   assert.match(src, /nextRotationTarget\(idx, persistedChunkIndex\(\), chunks\.length\)/);
   assert.match(src, /nextChunkIndex\(from, n\)/);
+});
+
+// --- Rotation navigation hardening (AH-2277): synthetic fixtures only. ---
+
+test('AH-2277: rotation attempt record carries from/next/url/time/where, validates input', () => {
+  const a = P.buildRotationAttempt({
+    fromIndex: 2, nextIndex: 0,
+    targetUrl: 'https://x.com/search?q=%24AAAA&f=live',
+    where: 'auto-refresh rotation', nowMs: 1765870000000, retries: 1
+  });
+  assert.deepEqual(a, {
+    fromIndex: 2, nextIndex: 0,
+    targetUrl: 'https://x.com/search?q=%24AAAA&f=live',
+    where: 'auto-refresh rotation', atMs: 1765870000000, retries: 1
+  });
+  assert.equal(P.buildRotationAttempt({ fromIndex: 0, nextIndex: -1, targetUrl: 'https://x.com/search' }), null, 'negative next chunk rejected');
+  assert.equal(P.buildRotationAttempt({ fromIndex: 0, nextIndex: 1, targetUrl: '  ' }), null, 'blank target rejected');
+  assert.equal(P.buildRotationAttempt(null), null);
+  assert.equal(P.buildRotationAttempt({ nextIndex: null, targetUrl: 'https://x.com/search?q=%24AAAA' }), null, 'null next chunk is not chunk 0');
+  const d = P.buildRotationAttempt({ nextIndex: 1, targetUrl: 'https://x.com/search?q=%24BBBB' });
+  assert.equal(d.fromIndex, 1, 'missing fromIndex defaults to nextIndex');
+  assert.equal(d.retries, 0, 'missing retries defaults to 0');
+  assert.equal(d.where, 'rotation');
+  assert.ok(d.atMs > 0, 'missing timestamp defaults to now');
+});
+
+test('AH-2277: panel label formats from -> next with time and where', () => {
+  const a = P.buildRotationAttempt({ fromIndex: 2, nextIndex: 0, targetUrl: 'https://x.com/search?q=%24AAAA', where: 'auto-refresh rotation', nowMs: 1765870000000 });
+  const label = P.formatRotationAttempt(a, 3);
+  assert.match(label, /^3\/3 -> 1\/3/, 'chunk transition leads the label');
+  assert.ok(label.includes('auto-refresh rotation'), 'where is shown');
+  assert.equal(P.formatRotationAttempt(null, 3), '-');
+  assert.equal(P.formatRotationAttempt({ nextIndex: -1 }, 3), '-');
+});
+
+test('AH-2277: same-URL detection is ticker-set tolerant, different chunk is not skipped', () => {
+  const target = 'https://x.com/search?q=%24AAAA%20OR%20%24BBBB&f=live';
+  assert.equal(P.urlsEquivalentForNavigation(target, target), true, 'identical URL');
+  assert.equal(P.urlsEquivalentForNavigation('https://x.com/search?q=%24bbbb%20or%20%24aaaa&f=live', target), true, 'lowercase-or reordered address bar is the same chunk');
+  assert.equal(P.urlsEquivalentForNavigation('https://x.com/search?q=%24CCCC&f=live', target), false, 'different chunk must navigate');
+  assert.equal(P.urlsEquivalentForNavigation('https://twitter.com/search?q=%24AAAA%20OR%20%24BBBB&f=live', target), false, 'different origin must navigate');
+  assert.equal(P.urlsEquivalentForNavigation('', target), false);
+  assert.equal(P.urlsEquivalentForNavigation(target, ''), false);
+  assert.equal(P.urlsEquivalentForNavigation('not a url', 'not a url'), true, 'unparseable fallback compares normalized strings');
+  assert.equal(P.urlsEquivalentForNavigation('not a url/', 'not a url'), true, 'trailing slash normalized in fallback');
+});
+
+test('AH-2277: watchdog resets only after 60s with a start stamp', () => {
+  assert.equal(P.NAV_WATCHDOG_MS, 60000);
+  const t0 = 1765870000000;
+  assert.equal(P.shouldResetStuckNav(t0 + 59999, t0), false, 'just under 60s: still waiting for the load');
+  assert.equal(P.shouldResetStuckNav(t0 + 60000, t0), true, 'at 60s the navigation is declared stuck');
+  assert.equal(P.shouldResetStuckNav(t0 + 3600000, t0), true);
+  assert.equal(P.shouldResetStuckNav(t0 + 3600000, null), false, 'no start stamp means nothing is pending');
+  assert.equal(P.shouldResetStuckNav(t0 + 3600000, 0), false);
+});
+
+test('AH-2277: post-navigation decision lands, retries twice, then gives up', () => {
+  assert.equal(P.MAX_POSTNAV_RETRIES, 2);
+  // Landed on the expected chunk: clear, retries reset.
+  assert.deepEqual(P.decidePostNavCheck(0, 0, 0), { action: 'clear', landed: true, retries: 0 });
+  assert.deepEqual(P.decidePostNavCheck(0, 0, 2), { action: 'clear', landed: true, retries: 0 }, 'landing on the last retry still counts as landed');
+  // Wrong chunk: navigate, consuming one retry each time.
+  assert.deepEqual(P.decidePostNavCheck(0, 2, 0), { action: 'navigate', landed: false, retries: 1 });
+  assert.deepEqual(P.decidePostNavCheck(0, 2, 1), { action: 'navigate', landed: false, retries: 2 });
+  assert.deepEqual(P.decidePostNavCheck(0, -1, 1), { action: 'navigate', landed: false, retries: 2 }, 'unmatched page also re-navigates');
+  // Exhausted: give up instead of looping forever.
+  assert.deepEqual(P.decidePostNavCheck(0, 2, 2), { action: 'giveup', landed: false, retries: 2 });
+  // No expectation stored: clear quietly.
+  assert.deepEqual(P.decidePostNavCheck(-1, 0, 0), { action: 'clear', landed: false, retries: 0 });
+  assert.deepEqual(P.decidePostNavCheck(null, 0, 0), { action: 'clear', landed: false, retries: 0 });
+  assert.deepEqual(P.decidePostNavCheck(1, 0, 'junk'), { action: 'navigate', landed: false, retries: 1 }, 'junk retry count restarts at 0 then increments');
+});
+
+test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdog, self-check, panel row', () => {
+  // Navigation targets the page window, sandbox only as fallback.
+  assert.match(src, /function pageWindow\(\)/);
+  assert.match(src, /typeof unsafeWindow !== 'undefined'/);
+  assert.match(src, /pageWindow\(\)\.location\.href = target/);
+  assert.match(src, /window\.location\.href = target/, 'sandbox href remains only in the catch fallback');
+  // Attempt persisted (GM storage) before the flush/navigation, and logged.
+  assert.match(src, /gmSet\('lastRotationAttempt', attempt\)/);
+  assert.match(src, /gmSet\('expectedChunk', state\.expectedChunk\)/);
+  assert.match(src, /rotation attempt persisted:/);
+  const navBody = src.slice(src.indexOf('function navigateToQuery'), src.indexOf('function applyServerQueries'));
+  assert.ok(navBody.indexOf('persistRotationAttempt(') >= 0 &&
+    navBody.indexOf('persistRotationAttempt(') < navBody.indexOf('flushAllBeforeNavigate()'),
+    'attempt is persisted before any flush/navigation');
+  assert.ok(navBody.indexOf('urlsEquivalentForNavigation(currentHref, target)') >= 0, 'same-URL skip present');
+  assert.ok(navBody.indexOf('pageWindow().location.href = target') > navBody.indexOf('flushAllBeforeNavigate'), 'navigation happens after the flush');
+  // Watchdog in the refresh tick resets stuck flags.
+  assert.match(src, /shouldResetStuckNav\(Date\.now\(\), state\.navStartedAt\)/);
+  assert.match(src, /navigation watchdog: no page load within/);
+  assert.match(src, /state\.navStartedAt = Date\.now\(\)/);
+  // Post-navigation self-check against the GM-stored expected chunk.
+  assert.match(src, /function checkPostNavigation\(where\)/);
+  assert.match(src, /decidePostNavCheck\(exp\.index, matched, exp\.retries \|\| 0\)/);
+  assert.match(src, /post-navigation self-check retry/);
+  assert.match(src, /schedulePostNavCheck\(4000\)/, 'self-check scheduled on load');
+  assert.match(src, /MAX_POSTNAV_RETRIES/);
+  // Panel row survives the reload and shows the persisted attempt.
+  assert.match(src, /'Last rotation', 'lastRotation'/);
+  assert.match(src, /formatRotationAttempt\(state\.lastRotationAttempt/);
+  assert.match(src, /gmGet\('lastRotationAttempt', null\)/, 'attempt restored on load');
+  // doAutoReload passes its computed rotation through to the attempt record.
+  assert.match(src, /navigateToQuery\(chunks\[nextIdx\], 'auto-refresh rotation \(unmatched fallback\)', rotation\)/);
+  assert.match(src, /navigateToQuery\(chunks\[nextIdx\], 'auto-refresh rotation', rotation\)/);
 });
