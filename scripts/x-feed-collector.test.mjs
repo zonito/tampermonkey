@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,9 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.4, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.4/);
-  assert.doesNotMatch(src, /@version\s+0\.3\.3/);
+test('header: search pages only, v0.3.5, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.5/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.4/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -226,7 +226,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.4');
+  assert.equal(payload.version, '0.3.5');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -841,4 +841,78 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
   // doAutoReload passes its computed rotation through to the attempt record.
   assert.match(src, /navigateToQuery\(chunks\[nextIdx\], 'auto-refresh rotation \(unmatched fallback\)', rotation\)/);
   assert.match(src, /navigateToQuery\(chunks\[nextIdx\], 'auto-refresh rotation', rotation\)/);
+});
+
+// --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
+
+test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
+  assert.equal(P.SCRIPT_VERSION, '0.3.5');
+  assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
+  assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
+  assert.equal(P.formatVersionLabel(), 'v0.3.5', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.5');
+  const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
+  assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
+    nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
+  }, 'matched page targets the following chunk');
+  assert.equal(P.describeNextRotation('$bbbb or $aaaa', chunks, 0).label, 'chunk 2/3', 'lowercase-or matched page still targets the next chunk');
+  const fb = P.describeNextRotation('$ZZZZ', chunks, 2);
+  assert.equal(fb.nextIndex, 0);
+  assert.equal(fb.label, 'chunk 1/3 (fallback)', 'unmatched page targets rotation from the persisted chunk');
+  assert.equal(fb.queryLabel, '$AAAA OR $BBBB');
+  assert.equal(fb.fallback, true);
+  assert.deepEqual(P.describeNextRotation('$AAAA', ['$AAAA'], 0), {
+    nextIndex: 0, label: 'chunk 1/1 (reload)', queryLabel: '$AAAA', fallback: false, fromIndex: 0
+  }, 'single chunk reloads in place');
+  assert.deepEqual(P.describeNextRotation('$AAAA', [], 0), {
+    nextIndex: null, label: '-', queryLabel: '-', fallback: false, fromIndex: null
+  }, 'empty config has no next target');
+  assert.equal(P.PANEL_SHORT_NOTE, 'Read-only. Minimized tabs refresh best-effort.');
+  assert.ok(P.PANEL_DETAILS_TEXT.length > P.PANEL_SHORT_NOTE.length, 'full explanation lives behind the toggle');
+  assert.ok(P.PANEL_DETAILS_TEXT.includes('best-effort, not guaranteed'));
+  assert.ok(P.PANEL_DETAILS_TEXT.includes('Memory Saver'));
+});
+
+test('AH-2287 wiring: collapsed settings, dropdown interval, link download, wrapped values, all rows kept', () => {
+  // Every pre-existing row is kept, plus the two new rows (AH-2287).
+  const rows = [
+    ['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'],
+    ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'],
+    ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'],
+    ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'],
+    ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'],
+    ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation']
+  ];
+  for (const [label, key] of rows) {
+    assert.ok(src.includes("'" + label + "', '" + key + "'"), 'panel row kept: ' + label);
+  }
+  // Both URL inputs and their Save buttons behind the collapsed gear section.
+  assert.match(src, /⚙ Settings/);
+  assert.match(src, /\.xfc-settings\{display:none/, 'settings section starts collapsed');
+  assert.match(src, /settingsWrap\.appendChild\(urlInput\)/);
+  assert.match(src, /settingsWrap\.appendChild\(queriesInput\)/);
+  assert.match(src, /settingsWrap\.appendChild\(saveBtn\)/);
+  assert.match(src, /settingsWrap\.appendChild\(queriesBtn\)/);
+  // One interval dropdown replaces the 5/10/15 button triple.
+  assert.match(src, /document\.createElement\('select'\)/);
+  assert.match(src, /intervalSelect\.addEventListener\('change'/);
+  assert.doesNotMatch(src, /intervalBtns/);
+  assert.doesNotMatch(src, /makeEl\('button', mins \+ ' min'\)/);
+  // Download JSON demoted to a small text link; Pause/Auto-refresh stay buttons.
+  assert.match(src, /makeEl\('button', 'Download JSON'\)/);
+  assert.match(src, /dlBtn\.className = 'xfc-link'/);
+  assert.match(src, /Auto-refresh: ON/);
+  // One short bottom line; full text behind the "?" toggle.
+  assert.match(src, /makeEl\('div', PANEL_SHORT_NOTE\)/);
+  assert.match(src, /\.xfc-details\{display:none/, 'details start collapsed');
+  assert.match(src, /detailsEl\.style\.display = open \? 'block' : 'none'/);
+  // No truncation: wider panel, values wrap in full.
+  assert.match(src, /width:300px/);
+  assert.match(src, /overflow-wrap:anywhere/);
+  assert.doesNotMatch(src, /text-overflow:ellipsis/);
+  assert.doesNotMatch(src, /white-space:nowrap/);
+  assert.doesNotMatch(src, /max-width:150px/);
+  // Version and next-rotation rows are wired into the panel update.
+  assert.match(src, /formatVersionLabel\(SCRIPT_VERSION\)/);
+  assert.match(src, /describeNextRotation\(q, settings\.queries/);
 });

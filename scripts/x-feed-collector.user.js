@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.4
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
+// @version      0.3.5
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,7 +30,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.4';
+  var SCRIPT_VERSION = '0.3.5';
   // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
   // @connect 127.0.0.1 above covers this host; the panel URL setting
   // still overrides for the standalone test collector on port 8765.
@@ -674,6 +674,45 @@
       isMatched: false,
       chunkLabel: 'unmatched (rotates from ' + (from + 1) + '/' + list.length + ')',
       queryLabel: 'unmatched: ' + (pageQuery || '-')
+    };
+  }
+
+  // ---- Panel cleanup (AH-2287, v0.3.5) ----
+  // One short bottom line by default; the full read-only / background
+  // explanation stays available behind the "?" details toggle. Pure
+  // constants so tests pin the short line without a browser.
+  var PANEL_SHORT_NOTE = 'Read-only. Minimized tabs refresh best-effort.';
+  var PANEL_DETAILS_TEXT = 'Read-only. Never likes, posts, follows or DMs. Tweets stay queued until the collector answers. Minimized tab: auto-refresh is best-effort, not guaranteed (Chrome throttles hidden timers; Memory Saver may discard the tab). For reliable capture keep a corner of the window visible, or capture server-side later.';
+
+  // Version row label (AH-2287): "0.3.5" -> "v0.3.5", idempotent.
+  function formatVersionLabel(version) {
+    var v = String((version === null || version === undefined) ? SCRIPT_VERSION : version).trim();
+    if (!v) v = SCRIPT_VERSION;
+    return v.charAt(0) === 'v' ? v : 'v' + v;
+  }
+
+  // Next rotation target for the panel (AH-2287): where the next
+  // auto-refresh will rotate to, computed with the same target as
+  // doAutoReload (matched chunk, else persisted fallback). Single-
+  // chunk configs reload in place; empty configs have no target.
+  function describeNextRotation(q, chunks, persistedIndex) {
+    var list = chunks || [];
+    if (!list.length) {
+      return { nextIndex: null, label: '-', queryLabel: '-', fallback: false, fromIndex: null };
+    }
+    if (list.length === 1) {
+      return { nextIndex: 0, label: 'chunk 1/1 (reload)', queryLabel: String(list[0]), fallback: false, fromIndex: 0 };
+    }
+    var rot = nextRotationTarget(chunkIndexForQuery(q, list), persistedIndex, list.length);
+    if (!rot) {
+      return { nextIndex: null, label: '-', queryLabel: '-', fallback: false, fromIndex: null };
+    }
+    return {
+      nextIndex: rot.nextIndex,
+      label: 'chunk ' + (rot.nextIndex + 1) + '/' + list.length + (rot.fallback ? ' (fallback)' : ''),
+      queryLabel: String(list[rot.nextIndex]),
+      fallback: rot.fallback,
+      fromIndex: rot.fromIndex
     };
   }
 
@@ -1655,7 +1694,7 @@
 
   function createPanel() {
     if (panelEls || !document.body) return;
-    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:250px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:8px}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}'); } catch (e) { /* styling is best effort */ }
+    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}#xfc-panel .xfc-row span:first-child{flex:0 0 auto;color:#8b98a5}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5;overflow-wrap:anywhere}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}#xfc-panel select{background:#0f1419;color:#e7e9ea;border:1px solid #38444d;border-radius:9999px;padding:3px 6px;font:inherit;font-size:12px}#xfc-panel .xfc-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#xfc-panel .xfc-actions button{margin:0}#xfc-panel button.xfc-link{background:none;border:none;color:#8b98a5;font-size:12px;padding:2px 4px;margin:0;text-decoration:underline;cursor:pointer}#xfc-panel .xfc-util{display:flex;gap:12px;align-items:center;margin-top:6px}#xfc-panel .xfc-settings{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:2px}#xfc-panel .xfc-details{display:none}'); } catch (e) { /* styling is best effort */ }
     var panel = makeEl('div');
     panel.id = 'xfc-panel';
     var head = makeEl('div');
@@ -1676,7 +1715,7 @@
 
     var body = makeEl('div');
     var rows = {};
-    [['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation']].forEach(function (pair) {
+    [['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation']].forEach(function (pair) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
@@ -1686,53 +1725,11 @@
       body.appendChild(row);
     });
 
-    var urlInput = makeEl('input');
-    urlInput.type = 'text';
-    urlInput.value = settings.collectorUrl;
-    urlInput.placeholder = 'Collector URL';
-    urlInput.title = 'POST target for captured tweets. Default is local only. A non-localhost host needs an added @connect line in the script.';
-    body.appendChild(urlInput);
-    var saveBtn = makeEl('button', 'Save URL');
-    saveBtn.addEventListener('click', function () {
-      var v = urlInput.value.trim();
-      if (!v) { urlInput.value = settings.collectorUrl; return; }
-      settings.collectorUrl = v;
-      gmSet('collectorUrl', v);
-      state.failures = 0;
-      state.collectorStatus = 'idle';
-      updatePanel();
-      scheduleFlush(0);
-    });
-    body.appendChild(saveBtn);
-
-    var queriesInput = makeEl('input');
-    queriesInput.type = 'text';
-    queriesInput.value = settings.queriesUrl;
-    queriesInput.placeholder = 'Queries URL';
-    queriesInput.title = 'GET target for the server-driven watchlist queries (AH-2168). A non-localhost host needs an added @connect line in the script.';
-    body.appendChild(queriesInput);
-    var queriesBtn = makeEl('button', 'Save Queries URL');
-    queriesBtn.addEventListener('click', function () {
-      var v = queriesInput.value.trim();
-      if (!v) { queriesInput.value = settings.queriesUrl; return; }
-      settings.queriesUrl = v;
-      gmSet('queriesUrl', v);
-      fetchServerQueries();
-    });
-    body.appendChild(queriesBtn);
-
-    var dlBtn = makeEl('button', 'Download JSON');
-    dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
-      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'x-feed-' + Date.now() + '.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    });
-    body.appendChild(dlBtn);
+    // Visible controls (AH-2287): Pause, Auto-refresh and one interval
+    // dropdown only. URL inputs live in the collapsed Settings section;
+    // Download JSON and the "?" details toggle are small text links.
+    var actions = makeEl('div');
+    actions.className = 'xfc-actions';
 
     var pauseBtn = makeEl('button', settings.paused ? 'Resume' : 'Pause');
     pauseBtn.className = 'xfc-ghost';
@@ -1743,7 +1740,7 @@
       if (!settings.paused) scheduleFlush(0);
       updatePanel();
     });
-    body.appendChild(pauseBtn);
+    actions.appendChild(pauseBtn);
 
     var autoBtn = makeEl('button', settings.autoRefresh ? 'Auto-refresh: ON' : 'Auto-refresh: OFF');
     autoBtn.addEventListener('click', function () {
@@ -1760,40 +1757,124 @@
       refreshAutoControls();
       updatePanel();
     });
-    body.appendChild(autoBtn);
+    actions.appendChild(autoBtn);
 
-    var intervalWrap = makeEl('div');
-    var intervalBtns = {};
+    var intervalSelect = document.createElement('select');
+    intervalSelect.setAttribute('aria-label', 'Refresh interval (minutes, hidden)');
+    intervalSelect.title = 'Hidden-tab refresh interval (visible is 5 min)';
     [5, 10, 15].forEach(function (mins) {
-      var b = makeEl('button', mins + ' min');
-      b.className = 'xfc-ghost';
-      b.addEventListener('click', function () {
-        settings.refreshIntervalMin = normalizeRefreshIntervalMin(mins);
-        gmSet('refreshIntervalMin', settings.refreshIntervalMin);
-        if (settings.autoRefresh) {
-          state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
-        }
-        setRefreshLog('Refresh interval set to ' + settings.refreshIntervalMin + ' min (hidden, ±2 min jitter; visible is 5 min)');
-        refreshAutoControls();
-        updatePanel();
-      });
-      intervalBtns[mins] = b;
-      intervalWrap.appendChild(b);
+      var opt = document.createElement('option');
+      opt.value = String(mins);
+      opt.textContent = mins + ' min';
+      intervalSelect.appendChild(opt);
     });
-    body.appendChild(intervalWrap);
+    intervalSelect.value = String(normalizeRefreshIntervalMin(settings.refreshIntervalMin));
+    intervalSelect.addEventListener('change', function () {
+      settings.refreshIntervalMin = normalizeRefreshIntervalMin(intervalSelect.value);
+      gmSet('refreshIntervalMin', settings.refreshIntervalMin);
+      if (settings.autoRefresh) {
+        state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+      }
+      setRefreshLog('Refresh interval set to ' + settings.refreshIntervalMin + ' min (hidden, ±2 min jitter; visible is 5 min)');
+      refreshAutoControls();
+      updatePanel();
+    });
+    actions.appendChild(intervalSelect);
+    body.appendChild(actions);
+
+    var util = makeEl('div');
+    util.className = 'xfc-util';
+    var settingsBtn = makeEl('button', '⚙ Settings');
+    settingsBtn.className = 'xfc-link';
+    settingsBtn.setAttribute('aria-expanded', 'false');
+    var settingsWrap = makeEl('div');
+    settingsWrap.className = 'xfc-settings';
+    settingsBtn.addEventListener('click', function () {
+      var open = settingsWrap.style.display !== 'block';
+      settingsWrap.style.display = open ? 'block' : 'none';
+      settingsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    util.appendChild(settingsBtn);
+
+    var dlBtn = makeEl('button', 'Download JSON');
+    dlBtn.className = 'xfc-link';
+    dlBtn.addEventListener('click', function () {
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'x-feed-' + Date.now() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    });
+    util.appendChild(dlBtn);
+
+    var helpBtn = makeEl('button', '?');
+    helpBtn.className = 'xfc-link';
+    helpBtn.title = 'Read-only and background-refresh details';
+    helpBtn.setAttribute('aria-expanded', 'false');
+    util.appendChild(helpBtn);
+    body.appendChild(util);
+
+    // Settings (collapsed by default): both URL inputs and their saves.
+    var urlInput = makeEl('input');
+    urlInput.type = 'text';
+    urlInput.value = settings.collectorUrl;
+    urlInput.placeholder = 'Collector URL';
+    urlInput.title = 'POST target for captured tweets. Default is local only. A non-localhost host needs an added @connect line in the script.';
+    settingsWrap.appendChild(urlInput);
+    var saveBtn = makeEl('button', 'Save URL');
+    saveBtn.addEventListener('click', function () {
+      var v = urlInput.value.trim();
+      if (!v) { urlInput.value = settings.collectorUrl; return; }
+      settings.collectorUrl = v;
+      gmSet('collectorUrl', v);
+      state.failures = 0;
+      state.collectorStatus = 'idle';
+      updatePanel();
+      scheduleFlush(0);
+    });
+    settingsWrap.appendChild(saveBtn);
+
+    var queriesInput = makeEl('input');
+    queriesInput.type = 'text';
+    queriesInput.value = settings.queriesUrl;
+    queriesInput.placeholder = 'Queries URL';
+    queriesInput.title = 'GET target for the server-driven watchlist queries (AH-2168). A non-localhost host needs an added @connect line in the script.';
+    settingsWrap.appendChild(queriesInput);
+    var queriesBtn = makeEl('button', 'Save Queries URL');
+    queriesBtn.addEventListener('click', function () {
+      var v = queriesInput.value.trim();
+      if (!v) { queriesInput.value = settings.queriesUrl; return; }
+      settings.queriesUrl = v;
+      gmSet('queriesUrl', v);
+      fetchServerQueries();
+    });
+    settingsWrap.appendChild(queriesBtn);
+    body.appendChild(settingsWrap);
 
     var refreshLogEl = makeEl('div', state.lastRefreshLog || '-');
     refreshLogEl.className = 'xfc-note';
     body.appendChild(refreshLogEl);
 
-    var note = makeEl('div', 'Read-only. Never likes, posts, follows or DMs. Tweets stay queued until the collector answers. Minimized tab: auto-refresh is best-effort, not guaranteed (Chrome throttles hidden timers; Memory Saver may discard the tab). For reliable capture keep a corner of the window visible, or capture server-side later.');
-    note.className = 'xfc-note';
-    body.appendChild(note);
+    var shortNote = makeEl('div', PANEL_SHORT_NOTE);
+    shortNote.className = 'xfc-note';
+    body.appendChild(shortNote);
+    var detailsEl = makeEl('div', PANEL_DETAILS_TEXT);
+    detailsEl.className = 'xfc-note xfc-details';
+    body.appendChild(detailsEl);
+    helpBtn.addEventListener('click', function () {
+      var open = detailsEl.style.display !== 'block';
+      detailsEl.style.display = open ? 'block' : 'none';
+      helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      helpBtn.textContent = open ? '×' : '?';
+    });
 
     body.style.display = settings.collapsed ? 'none' : 'block';
     panel.appendChild(body);
     document.body.appendChild(panel);
-    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalBtns: intervalBtns, refreshLogEl: refreshLogEl };
+    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalSelect: intervalSelect, refreshLogEl: refreshLogEl, settingsWrap: settingsWrap, detailsEl: detailsEl };
     refreshAutoControls();
   }
 
@@ -1801,20 +1882,18 @@
     if (!panelEls) return;
     if (panelEls.autoBtn) {
       panelEls.autoBtn.textContent = settings.autoRefresh ? 'Auto-refresh: ON' : 'Auto-refresh: OFF';
+      panelEls.autoBtn.className = settings.autoRefresh ? '' : 'xfc-ghost';
     }
-    [5, 10, 15].forEach(function (mins) {
-      var b = panelEls.intervalBtns && panelEls.intervalBtns[mins];
-      if (!b) return;
-      var active = normalizeRefreshIntervalMin(settings.refreshIntervalMin) === mins;
-      b.className = active ? 'xfc-on' : 'xfc-ghost';
-      b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
+    if (panelEls.intervalSelect) {
+      panelEls.intervalSelect.value = String(normalizeRefreshIntervalMin(settings.refreshIntervalMin));
+    }
   }
 
   function updatePanel() {
     if (!panelEls) return;
     var q = currentQuery();
     var r = panelEls.rows;
+    if (r.version) r.version.textContent = formatVersionLabel(SCRIPT_VERSION);
     r.query.textContent = q || '-';
     r.watched.textContent = queryIsWatched(q) ? 'yes' : 'not in list';
     r.captured.textContent = String(state.captured.length);
@@ -1837,22 +1916,30 @@
       r.lastRotation.textContent = formatRotationAttempt(state.lastRotationAttempt, (settings.queries || []).length);
       r.lastRotation.title = state.lastRotationAttempt ? state.lastRotationAttempt.targetUrl : '';
     }
+    // Next rotation target (AH-2287): where the next refresh rotates
+    // to, shown before it happens. Same target doAutoReload computes.
+    var nextState = describeNextRotation(q, settings.queries || [], persistedChunkIndex());
+    if (r.nextRotation) {
+      r.nextRotation.textContent = nextState.label;
+      r.nextRotation.title = nextState.queryLabel;
+    }
     // Match state (AH-2274): show the chunk this page actually matched,
     // or "unmatched" with the page query plus the persisted chunk the
     // next refresh will rotate from — never silently display the
     // persisted chunk as if this page were on it.
     var matchState = describeChunkMatch(q, settings.queries || [], persistedChunkIndex());
-    if (r.serverQuery) r.serverQuery.textContent = matchState.queryLabel;
-    if (r.chunk) r.chunk.textContent = matchState.chunkLabel;
+    if (r.serverQuery) { r.serverQuery.textContent = matchState.queryLabel; r.serverQuery.title = matchState.queryLabel; }
+    if (r.chunk) { r.chunk.textContent = matchState.chunkLabel; r.chunk.title = matchState.queryLabel; }
     if (r.queriesFetched) {
       r.queriesFetched.textContent = state.queriesFetchedAtMs
         ? fmtTime(state.queriesFetchedAtMs) + (state.queriesStale ? ' · stale' : '')
         : ('never' + (state.queriesStale ? ' · stale' : ''));
     }
-    if (r.queriesSource) r.queriesSource.textContent = state.queriesSource || 'local default (not fetched yet)';
+    if (r.queriesSource) { r.queriesSource.textContent = state.queriesSource || 'local default (not fetched yet)'; r.queriesSource.title = r.queriesSource.textContent; }
     if (r.queriesGenerated) r.queriesGenerated.textContent = state.queriesGeneratedAt ? fmtTime(state.queriesGeneratedAt) : '-';
     if (r.tickers) r.tickers.textContent = state.queriesTickerCount ? String(state.queriesTickerCount) : '-';
     if (panelEls.refreshLogEl && state.lastRefreshLog) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
+    if (panelEls.pauseBtn) panelEls.pauseBtn.textContent = settings.paused ? 'Resume' : 'Pause';
     refreshAutoControls();
   }
 

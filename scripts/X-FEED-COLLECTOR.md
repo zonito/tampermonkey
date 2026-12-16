@@ -15,13 +15,21 @@ explicitly not in this script.
 - Dedupes by tweet id: the same tweet is never sent twice in one session.
 - Queues unsent tweets in Tampermonkey storage and retries with backoff
   (5s, 15s, 30s, 60s, 120s, then 120s). A failed send never drops a tweet.
-- Shows a small panel (bottom right): query, server query and chunk
-  i/n, watched yes/no, queries fetched time with stale flag, query
+- Shows a small panel (bottom right): version, query, server query and
+  chunk i/n, watched yes/no, queries fetched time with stale flag, query
   source, generated time, ticker count, captured,
-  sent, queued, last capture time and source, collector status, collector
-  URL setting, Download JSON button, Pause/Resume, plus auto-refresh
+  sent, queued, last capture time and source, collector status, plus
+  auto-refresh
   state (on/off and interval, last refresh, next refresh, visible/hidden,
-  the last rotation attempt, and the last refresh/skip log line).
+  the last rotation attempt, the next rotation target, and the last
+  refresh/skip log line). Only three primary controls sit under the
+  rows — Pause/Resume, Auto-refresh ON/OFF and one interval dropdown
+  (5/10/15 min). Both URL settings hide behind the collapsed
+  `⚙ Settings` gear, Download JSON is a small text link, and the bottom
+  note is one short line (`Read-only. Minimized tabs refresh
+  best-effort.`) with the full explanation behind the `?` toggle.
+  Long values (chunk match, query source) wrap in full in the wider
+  panel instead of truncating.
 - Auto-refresh (v0.2.0, default ON at 10 minutes): reloads the search
   page on a timestamp deadline so the feed keeps capturing while the
   window is minimized or in the background. Minimized running is
@@ -54,6 +62,16 @@ explicitly not in this script.
   skipped, a 60s watchdog resets stuck navigating/reloadPending
   flags, and a post-navigation self-check re-navigates to the
   expected chunk (max 2 retries) if the landed page is wrong.
+- Panel cleanup (v0.3.5, AH-2287): clean and uncluttered, detail behind
+  a tap. The bottom note collapses to one short line with the full
+  read-only/background explanation behind `?`; both URL inputs and
+  their Save buttons move behind the collapsed `⚙ Settings` gear; the
+  5/10/15 min button triple becomes one dropdown; Download JSON
+  becomes a small text link; a Version row shows the running script
+  version; a Next rotation row shows where the next refresh rotates
+  (same target the refresh computes, fallback flagged) before it
+  happens; and long values wrap in full instead of truncating. Every
+  pre-existing row and all capture behaviour are unchanged.
 
 ## What it never does
 
@@ -197,6 +215,12 @@ Behaviour:
   retry 1/2`, `2/2`) and then gives up loudly instead of looping.
   Typing or an open composer defers the check without consuming a
   retry.
+- Next rotation target (v0.3.5, AH-2287): the panel Next rotation row
+  (right after Last rotation) names the chunk the next auto-refresh
+  will rotate to — e.g. `chunk 2/3`, `chunk 1/3 (fallback)` when the
+  page matches no chunk, `chunk 1/1 (reload)` for single-chunk
+  configs — using the same target computation as the refresh itself,
+  with the target chunk text as the row tooltip.
 - The AH-2166 deterministic pre-filter on the server reads this same
   ticker set; the collector fetch and the pre-filter share one source.
 
@@ -227,12 +251,19 @@ Manual test (Zonito, with Varuna running):
    on the old chunk instead, the Last rotation row plus the
    `post-navigation check` log lines are the diagnosis — no Preserve
    log needed. Confirm two full cycles `1 -> 2 -> 3 -> 1` and that
-   tweets from all three chunks reach Varuna ingest.
+   tweets from all three chunks reach Varuna ingest. Panel layout
+   (v0.3.5, AH-2287): confirm the Version row reads `v0.3.5`, the Next
+   rotation row (after Last rotation) names the upcoming chunk before
+   the refresh, both URL inputs sit behind `⚙ Settings`, the interval
+   is the single dropdown, Download JSON is a small link, the bottom
+   shows only the one-line note until `?` is tapped, and long Chunk /
+   Query source values wrap in full with no `...` clipping.
 
 ## Collector
 
 Default (v0.3.1, AH-2164): `http://127.0.0.1:8400/v1/vendors/x/search-feed`
-— the Varuna ingest sink (AH-2160). Change it in the panel and press Save
+— the Varuna ingest sink (AH-2160). Change it behind the panel
+`⚙ Settings` gear and press Save
 URL; set it back to `http://127.0.0.1:8765/v1/x-feed` for the standalone
 test collector below. A browser that already saved a collector URL keeps
 that saved value until it is changed in the panel. The script POSTs JSON:
@@ -240,7 +271,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -478,11 +509,15 @@ Still unverified:
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 43 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 45 tests, synthetic
 fixtures only (invented ids, handles and text; synthetic timestamps for
 auto-refresh, no real X HTML, no credentials) plus v0.3.4 (AH-2277)
 rotation-attempt records, same-URL detection, the 60s watchdog
-decision, and the post-navigation retry decision. Covers GraphQL parsing
+decision, the post-navigation retry decision, and v0.3.5 (AH-2287)
+panel helpers (version label, next-rotation target, short/details
+notes) with wiring guards for the collapsed settings section, the
+interval dropdown, the Download JSON text link, and wrapped
+(non-truncating) panel values. Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
 enqueue/ack, retry backoff, payload shape, query watching, malformed
 payloads, the DOM fallback with stub elements, and (v0.2.0) the
