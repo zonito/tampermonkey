@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, isSearchTimelineRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, parseTimelineJson, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,8 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.1, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.1/);
+test('header: search pages only, v0.3.2, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.2/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -135,6 +135,23 @@ test('isSearchTimelineRequest matches only the search operation', () => {
   assert.equal(P.isSearchTimelineRequest('https://x.com/i/api/graphql/AbC123/SearchTimeline', '{"operationName":"SearchTimeline"}'), true);
   assert.equal(P.isSearchTimelineRequest('https://x.com/i/api/graphql/AbC123/Other', '{"operationName":"SearchTimeline"}'), true);
   assert.equal(P.isSearchTimelineRequest('https://x.com/search?q=%24CBRS', ''), false);
+});
+
+test('AH-2262: renamed SearchByRawQuery operation matches (GET path and POST body)', () => {
+  assert.deepEqual(P.SEARCH_OPERATION_NAMES, ['SearchTimeline', 'SearchByRawQuery']);
+  // jf frontend: persisted Relay query, GET with variables in the query
+  // string and the operation name in the URL path.
+  const getUrl = 'https://x.com/i/api/graphql/r366Do04o3UcgDhSGjgmOg/SearchByRawQuery?variables=%7B%22rawQuery%22%3A%22%24NVDA%22%7D';
+  assert.equal(P.isSearchTimelineRequest(getUrl, ''), true);
+  // POST persisted form carries only {queryId, variables} (no name):
+  // the name matcher misses it, the generic GraphQL net catches it.
+  const postBody = '{"queryId":"r366Do04o3UcgDhSGjgmOg","variables":{"rawQuery":"$NVDA"}}';
+  assert.equal(P.isSearchTimelineRequest('https://x.com/i/api/graphql/r366Do04o3UcgDhSGjgmOg/SearchByRawQuery', postBody), true, 'name in URL path still matches');
+  assert.equal(P.isSearchTimelineRequest('https://x.com/i/api/graphql/r366Do04o3UcgDhSGjgmOg', postBody), false, 'nameless POST body misses the name matcher');
+  assert.equal(P.isGraphqlRequest('https://x.com/i/api/graphql/r366Do04o3UcgDhSGjgmOg'), true, 'generic net inspects it; parser decides');
+  assert.equal(P.isGraphqlRequest(getUrl), true);
+  assert.equal(P.isGraphqlRequest('https://x.com/search?q=%24NVDA'), false);
+  assert.equal(P.isSearchTimelineRequest('https://x.com/i/api/graphql/AbC123/HomeTimeline', '{"operationName":"HomeTimeline"}'), false, 'other operations stay unmatched by name');
 });
 
 test('parseTimelineJson handles all three nestings and skips cursors', () => {
@@ -208,7 +225,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.1');
+  assert.equal(payload.version, '0.3.2');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -262,6 +279,82 @@ test('DOM fallback extracts id, handle, text and time from a stub article', () =
   assert.deepEqual(t.symbols, ['$CBRS']);
   assert.equal(t.source, 'dom');
   assert.equal(P.extractDomTweet({ querySelector: () => null }, '$CBRS'), null, 'no status link means no tweet');
+});
+
+test('AH-2262: module items and replace entries yield their tweets', () => {
+  const moduleEntry = {
+    entryId: 'module-1000000000000000007',
+    content: {
+      items: [
+        { item: { itemContent: { tweet_results: { result: resultWith(legacyTweet({ id_str: '1000000000000000007', full_text: 'Module synthetic $CBRS post.' }), userLegacy({ screen_name: 'synth_module' })) } } } },
+        { item: { itemContent: { tweet_results: { result: resultWith(legacyTweet({ id_str: '1000000000000000008', full_text: 'Second module synthetic.' }), userLegacy({ screen_name: 'synth_module2' })) } } } }
+      ]
+    }
+  };
+  const json = {
+    data: {
+      search_by_raw_query: {
+        search_timeline: {
+          timeline: {
+            instructions: [
+              { type: 'TimelineAddEntries', entries: [moduleEntry] },
+              { type: 'TimelineReplaceEntry', entry_id_to_replace: 'tweet-1000000000000000009', entry: entryA() }
+            ]
+          }
+        }
+      }
+    }
+  };
+  const parsed = P.parseTimelineJson(json, '$CBRS');
+  const ids = parsed.tweets.map((t) => t.id);
+  assert.ok(ids.includes('1000000000000000007'), 'module item 1 extracted');
+  assert.ok(ids.includes('1000000000000000008'), 'module item 2 extracted');
+  assert.ok(ids.includes('1000000000000000001'), 'replace-entry tweet extracted');
+});
+
+test('AH-2262: DOM link-centric path needs no testids (jf markup)', () => {
+  assert.deepEqual(P.statusRefFromHref('/synth_user/status/1000000000000000010'), { handle: 'synth_user', id: '1000000000000000010' });
+  assert.deepEqual(P.statusRefFromHref('https://x.com/synth_user/status/1000000000000000010?s=20'), { handle: 'synth_user', id: '1000000000000000010' });
+  assert.equal(P.statusRefFromHref('/synth_user'), null);
+  assert.equal(P.statusRefFromHref(''), null);
+
+  function block(text) { return { textContent: text, getAttribute: () => null }; }
+  // No testid elements: querySelector returns null for them, time exists,
+  // prose blocks come from querySelectorAll (short chrome vs long tweet).
+  const container = {
+    querySelector: (sel) => {
+      if (sel === 'time') return { getAttribute: (k) => (k === 'datetime' ? '2026-12-16T07:00:00.000Z' : null), textContent: '2h' };
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      assert.equal(sel, 'div, span, p');
+      return [block('Synth User'), block('@synth_user · 2h'), block('Link-centric synthetic $NVDA post with enough prose to win.'), block('12')];
+    }
+  };
+  assert.equal(P.domTextFromContainer(container), 'Link-centric synthetic $NVDA post with enough prose to win.');
+  const t = P.extractDomTweetFromRef(container, { handle: 'synth_user', id: '1000000000000000010' }, '$NVDA');
+  assert.equal(t.id, '1000000000000000010');
+  assert.equal(t.authorHandle, 'synth_user');
+  assert.equal(t.url, 'https://x.com/synth_user/status/1000000000000000010');
+  assert.equal(t.createdAtISO, '2026-12-16T07:00:00.000Z');
+  assert.deepEqual(t.symbols, ['$NVDA']);
+  assert.equal(t.source, 'dom');
+  assert.equal(P.extractDomTweetFromRef(container, null, '$NVDA'), null);
+  assert.equal(P.domTextFromContainer({ querySelector: () => null }), '');
+});
+
+test('AH-2262 wiring: generic GraphQL net, URL-instance input, link scan, observer', () => {
+  // Fetch wrapper inspects every GraphQL request; parser is the filter.
+  assert.match(src, /isGraphqlRequest\(url\)/);
+  assert.match(src, /isGraphqlRequest\(xhr\.__xfcUrl\)/);
+  // URL instances (Relay passes a URL object) resolve before matching.
+  assert.match(src, /typeof input\.href === 'string'/);
+  // DOM fallback: legacy articles plus link-centric scan for jf markup.
+  assert.match(src, /querySelectorAll\('article\[data-testid="tweet"\]'\)/);
+  assert.match(src, /querySelectorAll\('a\[href\*="\/status\/"\]'\)/);
+  assert.match(src, /tweetContainerForLink/);
+  assert.match(src, /new MutationObserver\(scheduleDomScan\)/);
+  assert.match(src, /setInterval\(scanDom, 10000\)/);
 });
 
 test('interception patches the page window via unsafeWindow, not the sandbox', () => {

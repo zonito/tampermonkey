@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.1
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows.
+// @version      0.3.2
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,7 +30,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.1';
+  var SCRIPT_VERSION = '0.3.2';
   // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
   // @connect 127.0.0.1 above covers this host; the panel URL setting
   // still overrides for the standalone test collector on port 8765.
@@ -46,12 +46,32 @@
   // 60s, 120s, then 120s forever. Nothing is ever dropped for retrying.
   var RETRY_DELAYS_MS = [5000, 15000, 30000, 60000, 120000];
 
+  // Search operations the page itself requests. X renamed the search
+  // operation SearchTimeline -> SearchByRawQuery with its jf frontend
+  // (persisted Relay query; the name rides in the request URL path,
+  // e.g. /i/api/graphql/{queryId}/SearchByRawQuery?variables=..., while
+  // POST bodies carry only {queryId, variables}). Matching only the old
+  // name silently filtered out every search response (AH-2262), so both
+  // names match, in the URL (path or query string) or the POST body.
+  var SEARCH_OPERATION_NAMES = ['SearchTimeline', 'SearchByRawQuery'];
+
   function isSearchTimelineRequest(url, bodyText) {
     var u = String(url || '');
-    if (u.indexOf('/graphql/') !== -1 && u.indexOf('SearchTimeline') !== -1) return true;
     var b = String(bodyText || '');
-    if (b && b.indexOf('SearchTimeline') !== -1) return true;
+    for (var i = 0; i < SEARCH_OPERATION_NAMES.length; i++) {
+      var name = SEARCH_OPERATION_NAMES[i];
+      if (u.indexOf('/graphql/') !== -1 && u.indexOf(name) !== -1) return true;
+      if (b && b.indexOf(name) !== -1) return true;
+    }
     return false;
+  }
+
+  // Any GraphQL API request. The browser hook also parse-attempts these
+  // (parseTimelineJson only reads the search root, so other operations
+  // yield zero tweets): a future operation rename then degrades to the
+  // name matcher instead of a silent total capture outage (AH-2262).
+  function isGraphqlRequest(url) {
+    return String(url || '').indexOf('/graphql/') !== -1;
   }
 
   function currentQueryFromSearch(search) {
@@ -210,8 +230,39 @@
     };
   }
 
-  // Parse a full SearchTimeline GraphQL response object. Returns
-  // { tweets, bottomCursor }. Unknown shapes return zero tweets, never throw.
+  // Tweets nested inside one module entry (content.items[].item...).
+  // Search interleaves module cards whose items are full timeline items;
+  // descend so those tweets are not silently dropped (AH-2262).
+  function tweetsFromModuleEntry(entry, query, out) {
+    var content = entry && entry.content;
+    var items = (content && content.items) || [];
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      // items[].item is the nested timeline item; some shapes inline it
+      // as the item itself. Present each candidate as an entry content.
+      var candidates = [];
+      if (item.item) candidates.push(item.item);
+      candidates.push(item);
+      var done = false;
+      for (var c = 0; c < candidates.length && !done; c++) {
+        var cand = candidates[c];
+        if (!cand) continue;
+        // Nested item keys are already itemContent-aliased; when the
+        // candidate still wraps them under .content, unwrap one level.
+        var holders = [cand];
+        if (cand.content && cand.content.itemContent) holders.push(cand.content);
+        for (var h = 0; h < holders.length; h++) {
+          var t = extractTweetFromEntry({ entryId: entry.entryId, content: holders[h] }, query);
+          if (t) { out.push(t); done = true; break; }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Parse a full search GraphQL response object (SearchTimeline, now
+  // SearchByRawQuery; same data root). Returns { tweets, bottomCursor }.
+  // Unknown shapes return zero tweets, never throw.
   function parseTimelineJson(json, query) {
     var out = { tweets: [], bottomCursor: null };
     try {
@@ -222,7 +273,8 @@
       var instructions = (timeline && timeline.instructions) || [];
       for (var i = 0; i < instructions.length; i++) {
         var inst = instructions[i] || {};
-        if (inst.type === 'TimelineReplaceEntry') continue;
+        // TimelineReplaceEntry carries its tweet under .entry; parse it
+        // like any other entry (dedupe makes repeats harmless).
         var entries = inst.entries || (inst.entry ? [inst.entry] : []);
         for (var j = 0; j < entries.length; j++) {
           var entry = entries[j] || {};
@@ -233,41 +285,70 @@
           }
           if (content.cursorType) continue;
           var tweet = extractTweetFromEntry(entry, query);
-          if (tweet) out.tweets.push(tweet);
+          if (tweet) { out.tweets.push(tweet); continue; }
+          tweetsFromModuleEntry(entry, query, out.tweets);
         }
       }
     } catch (e) { /* malformed payload: zero tweets, caller logs the shape */ }
     return out;
   }
 
-  // DOM fallback: extract a tweet from one rendered <article>. The article
-  // is any object with querySelector (a real DOM node in the page, a stub
-  // in tests). Returns null when no /status/ link is found.
-  function extractDomTweet(article, query) {
-    if (!article || typeof article.querySelector !== 'function') return null;
-    var link = article.querySelector('a[href*="/status/"]');
-    if (!link) return null;
-    var href = link.getAttribute ? link.getAttribute('href') : (link.href || '');
+  // DOM fallback. The jf frontend dropped the data-testid tweet markup
+  // (no tweetText/User-Name testids in the shipped bundles), so the
+  // fallback is link-centric: every rendered /status/ link proves a
+  // tweet id + handle, and its cell supplies time and best-effort text.
+  // The old article path stays as the first source when present.
+  // Containers are any objects with querySelector (real DOM nodes in
+  // the page, stubs in tests). All helpers return null/'' on no match.
+
+  function statusRefFromHref(href) {
     var m = String(href || '').match(/\/([^\/]+)\/status\/(\d+)/);
     if (!m) return null;
-    var handle = m[1];
-    var id = m[2];
-    var textEl = article.querySelector('[data-testid="tweetText"]');
-    var text = textEl ? (textEl.textContent || '') : '';
-    var timeEl = article.querySelector('time');
+    return { handle: m[1], id: m[2] };
+  }
+
+  // Best visible prose for a tweet cell: the dedicated text block when
+  // present, else the longest descendant block (UI chrome lines stay
+  // short; tweet prose is the long block). Best-effort by design: the
+  // GraphQL path is exact, this path guarantees id/handle/url/time.
+  function domTextFromContainer(container) {
+    if (!container || typeof container.querySelector !== 'function') return '';
+    var textEl = null;
+    try { textEl = container.querySelector('[data-testid="tweetText"]'); } catch (e) { textEl = null; }
+    if (textEl && textEl.textContent) return String(textEl.textContent);
+    var best = '';
+    try {
+      var nodes = (typeof container.querySelectorAll === 'function')
+        ? container.querySelectorAll('div, span, p') : [];
+      for (var i = 0; i < nodes.length; i++) {
+        var tx = (nodes[i] && nodes[i].textContent) ? String(nodes[i].textContent) : '';
+        if (tx.length > best.length) best = tx;
+      }
+    } catch (e) { /* stubs without block lists: text stays empty */ }
+    return best;
+  }
+
+  function extractDomTweetFromRef(container, ref, query) {
+    if (!container || !ref || !ref.id) return null;
+    var text = domTextFromContainer(container);
     var createdAtISO = null;
-    if (timeEl && timeEl.getAttribute) createdAtISO = timeEl.getAttribute('datetime') || null;
-    var nameEl = article.querySelector('[data-testid="User-Name"]');
+    try {
+      var timeEl = container.querySelector('time');
+      if (timeEl && timeEl.getAttribute) createdAtISO = timeEl.getAttribute('datetime') || null;
+    } catch (e) { createdAtISO = null; }
     var authorName = null;
-    if (nameEl && nameEl.textContent) authorName = String(nameEl.textContent).split('\n')[0].trim() || null;
+    try {
+      var nameEl = container.querySelector('[data-testid="User-Name"]');
+      if (nameEl && nameEl.textContent) authorName = String(nameEl.textContent).split('\n')[0].trim() || null;
+    } catch (e) { authorName = null; }
     var symbols = [];
     var symRe = /\$[A-Za-z]{1,5}\b/g;
     var sm;
     while ((sm = symRe.exec(text)) !== null) symbols.push(sm[0].toUpperCase());
     return {
-      id: id,
-      url: 'https://x.com/' + handle + '/status/' + id,
-      authorHandle: handle,
+      id: ref.id,
+      url: ref.handle ? 'https://x.com/' + ref.handle + '/status/' + ref.id : null,
+      authorHandle: ref.handle || null,
       authorName: authorName,
       authorId: null,
       text: text,
@@ -279,6 +360,18 @@
       isRetweet: false, retweetedId: null, isQuote: false, conversationId: null,
       query: query || '', source: 'dom', capturedAtISO: new Date().toISOString()
     };
+  }
+
+  // Extract a tweet from one rendered <article> (legacy testid markup).
+  // Returns null when no /status/ link is found.
+  function extractDomTweet(article, query) {
+    if (!article || typeof article.querySelector !== 'function') return null;
+    var link = article.querySelector('a[href*="/status/"]');
+    if (!link) return null;
+    var href = link.getAttribute ? link.getAttribute('href') : (link.href || '');
+    var ref = statusRefFromHref(href);
+    if (!ref) return null;
+    return extractDomTweetFromRef(article, ref, query);
   }
 
   // Keep only tweets whose id is not in `seen`; adds fresh ids to `seen`.
@@ -813,11 +906,20 @@
       if (origFetch) {
         host.fetch = function (input, init) {
           var url = '';
-          try { url = typeof input === 'string' ? input : (input && input.url) || ''; } catch (e) { url = ''; }
+          try {
+            if (typeof input === 'string') url = input;
+            else if (input && typeof input.href === 'string') url = input.href;
+            else if (input && input.url) url = String(input.url);
+            else if (input) url = String(input);
+          } catch (e) { url = ''; }
           var bodyText = '';
           try { bodyText = (init && typeof init.body === 'string') ? init.body : ''; } catch (e) { bodyText = ''; }
           var p = origFetch.apply(this, arguments);
-          if (isSearchTimelineRequest(url, bodyText)) {
+          // Name-matched search requests, plus a generic GraphQL net:
+          // parseTimelineJson only reads the search root, so other
+          // operations yield zero tweets and a future rename cannot
+          // silently zero capture again (AH-2262).
+          if (isSearchTimelineRequest(url, bodyText) || isGraphqlRequest(url)) {
             p.then(function (resp) {
               try {
                 resp.clone().text().then(handleTimelineText).catch(function () { /* ignore */ });
@@ -843,7 +945,7 @@
         var xhr = this;
         var bodyText = '';
         try { bodyText = typeof body === 'string' ? body : ''; } catch (e) { bodyText = ''; }
-        if (isSearchTimelineRequest(xhr.__xfcUrl, bodyText)) {
+        if (isSearchTimelineRequest(xhr.__xfcUrl, bodyText) || isGraphqlRequest(xhr.__xfcUrl)) {
           xhr.addEventListener('load', function () {
             try {
               if (xhr.responseText) handleTimelineText(xhr.responseText);
@@ -920,8 +1022,35 @@
     });
   }
 
-  // DOM fallback: runs on an interval and only ever adds tweets the
-  // GraphQL path has not seen. Every row it adds is tagged source 'dom'.
+  // Tweet cell for one /status/ link: closest article when present,
+  // else the first ancestor (within 8 levels) that holds a timestamp
+  // plus prose; the link itself is the last resort (id/handle/url are
+  // still exact). Read-only: only ancestor reads, never any writes.
+  function tweetContainerForLink(link) {
+    try {
+      var art = (link && link.closest) ? link.closest('article') : null;
+      if (art) return art;
+    } catch (e) { /* fall through to the climb */ }
+    var node = link;
+    for (var i = 0; i < 8 && node; i++) {
+      var parent = node.parentElement;
+      if (!parent || parent === document.body || parent === document.documentElement) break;
+      node = parent;
+      try {
+        if (node.querySelector && node.querySelector('time')) {
+          var tx = node.textContent ? String(node.textContent) : '';
+          if (tx.length >= 40) return node;
+        }
+      } catch (e) { break; }
+    }
+    return node || link;
+  }
+
+  // DOM fallback: runs on an interval (plus a debounced mutation
+  // observer) and only ever adds tweets the GraphQL path has not seen.
+  // Every row it adds is tagged source 'dom'. Two sources, deduped by
+  // ingest: legacy article[data-testid="tweet"] cells when present,
+  // then every rendered /status/ link (the jf markup has no testids).
   function scanDom() {
     if (settings.paused) return;
     var q = currentQuery();
@@ -929,14 +1058,35 @@
     try {
       var articles = document.querySelectorAll('article[data-testid="tweet"]');
       for (var i = 0; i < articles.length; i++) {
-        var t = extractDomTweet(articles[i], q);
-        if (t) found.push(t);
+        var ta = extractDomTweet(articles[i], q);
+        if (ta) found.push(ta);
       }
-    } catch (e) { /* X markup changed: fallback just finds nothing */ }
+    } catch (e) { /* legacy markup gone: link path below still runs */ }
+    try {
+      var links = document.querySelectorAll('a[href*="/status/"]');
+      for (var j = 0; j < links.length; j++) {
+        var href = '';
+        try { href = links[j].getAttribute ? (links[j].getAttribute('href') || '') : (links[j].href || ''); } catch (e2) { href = ''; }
+        var ref = statusRefFromHref(href);
+        if (!ref) continue;
+        var container = tweetContainerForLink(links[j]);
+        var tl = extractDomTweetFromRef(container, ref, q);
+        if (tl) found.push(tl);
+      }
+    } catch (e) { /* link markup changed: fallback just finds nothing */ }
     if (found.length) {
       var n = ingestTweets(found, 'dom');
       if (n) log('dom fallback added', n, 'tweets');
     }
+  }
+
+  var domWatchTimer = null;
+  function scheduleDomScan() {
+    if (domWatchTimer) return;
+    domWatchTimer = setTimeout(function () {
+      domWatchTimer = null;
+      scanDom();
+    }, 800);
   }
 
   // ================= AUTO-REFRESH =================
@@ -1330,6 +1480,15 @@
     }
     updatePanel();
     state.domTimer = setInterval(scanDom, 10000);
+    // Catch already-rendered tweets immediately, then watch for new
+    // cells (observer callbacks are not timer-throttled when hidden).
+    scanDom();
+    try {
+      if (document.body && typeof MutationObserver === 'function') {
+        var domObserver = new MutationObserver(scheduleDomScan);
+        domObserver.observe(document.body, { childList: true, subtree: true });
+      }
+    } catch (e) { /* interval scan still runs */ }
     scheduleFlush(2000);
     // Server queries (AH-2168): fetch on load, then every 15 minutes.
     fetchServerQueries();

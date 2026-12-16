@@ -35,6 +35,10 @@ explicitly not in this script.
   interval. See "Dynamic server queries" below.
 - Works standalone with no collector: capture, panel and Download JSON all
   work when nothing is listening on the collector URL.
+- Capture fix (v0.3.2, AH-2262): follows X's jf frontend — search
+  operation `SearchByRawQuery` (was `SearchTimeline`) matched by name
+  plus a generic GraphQL parse net, and a link-centric DOM fallback
+  for markup without testids. See "How capture works".
 
 ## What it never does
 
@@ -158,7 +162,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [
@@ -224,22 +228,39 @@ Notes:
 Primary: the script wraps the page's own `fetch` and `XMLHttpRequest`
 (via `unsafeWindow` — patching the Tampermonkey sandbox window would
 never see the page's requests) at `document-start` and watches for the
-X `SearchTimeline` GraphQL operation
-(the request the search page itself makes). It clones the response, parses
-the timeline JSON, and extracts tweets. It never replays the request and
-never hardcodes the GraphQL queryId hash: X rotates that hash, so the
-script matches whatever operation the page itself requested.
+X search GraphQL operation (the request the search page itself makes).
+It clones the response, parses the timeline JSON, and extracts tweets.
+It never replays the request and never hardcodes the GraphQL queryId
+hash: X rotates that hash, so the script matches whatever operation
+the page itself requested.
 
-Response path: `data.search_by_raw_query.search_timeline.timeline.instructions[].entries[]`.
-Tweet nesting handled: `content.itemContent.tweet_results.result.legacy`
-(current), `.tweet.legacy` for quoted/retweet wrappers, and the older
-`content.content.tweetResult.result.legacy`.
+Operation names (AH-2262, verified 16 Dec 2026): X's jf frontend
+renamed `SearchTimeline` to `SearchByRawQuery` (persisted Relay
+query; name in the URL path, e.g.
+`/i/api/graphql/{queryId}/SearchByRawQuery?variables=...`, GET for
+queries). Matching only the old name silently filtered out every
+search response and capture read zero while the page showed fresh
+tweets. v0.3.2 matches both names in URL or POST body, and also
+parse-attempts every `/graphql/` response: the parser only reads the
+search root, so other operations yield zero tweets and a future
+rename degrades gracefully instead of zeroing capture.
 
-Fallback: every 10 seconds the script scans rendered
-`article[data-testid="tweet"]` elements and extracts id, handle, text and
-time from the DOM. Rows from this path are tagged `source: "dom"` and are
-only added when the GraphQL path has not already seen the id. Counts are
-null on DOM rows.
+Response path: `data.search_by_raw_query.search_timeline.timeline.instructions[].entries[]`
+(unchanged by the rename). Tweet nesting handled:
+`content.itemContent.tweet_results.result.legacy` (current),
+`.tweet.legacy` for quoted/retweet wrappers, the older
+`content.content.tweetResult.result.legacy`, tweets nested in module
+items (`content.items[].item.itemContent...`), and replace-entry
+tweets (`TimelineReplaceEntry.entry`).
+
+Fallback: the script scans the DOM on load, every 10 seconds, and on
+a debounced mutation observer. It tries legacy
+`article[data-testid="tweet"]` cells first, then every rendered
+`a[href*="/status/"]` link (the jf markup dropped the testid tweet
+markup, so this path needs no testids: link gives id/handle/url, its
+cell gives time and best-effort text). Rows from this path are tagged
+`source: "dom"` and are only added when the GraphQL path has not
+already seen the id. Counts are null on DOM rows.
 
 ## Auto-refresh and background tabs
 
@@ -320,8 +341,8 @@ Owner setup (manual; the script cannot set any of these):
 
 Verified from live public sources, Dec 2026:
 
-- Operation name is `SearchTimeline`; URL shape is
-  `https://x.com/i/api/graphql/{queryId}/SearchTimeline`.
+- Operation name was `SearchTimeline`; URL shape is
+  `https://x.com/i/api/graphql/{queryId}/{operationName}`.
 - Response path above, and the three tweet nestings, appear across
   independent sources (TwittrAPI docs, hermes-agent x-cookie-api skill,
   x-relay engine research, xplore search.rs).
@@ -331,17 +352,31 @@ Verified from live public sources, Dec 2026:
 - Variables are `rawQuery`, `count`, `querySource`, `product`
   (`Latest` for `f=live`, `Top` for `f=top`).
 
-Still unverified (no logged-in X session on this VM):
+Verified 16 Dec 2026 from X's live jf bundles (AH-2262), after capture
+read zero while the page showed fresh tweets:
 
-- The exact queryId hash live on 14 Dec 2026.
-- Whether the current deploy calls SearchTimeline with GET or POST (sources
-  disagree; the interceptor handles both because it matches the URL and,
-  for POST, the body).
-- Whether the current X markup still uses `article[data-testid="tweet"]`,
-  `[data-testid="tweetText"]`, `[data-testid="User-Name"]` and `<time
-  datetime>`. If X changed these, the DOM fallback finds nothing and the
-  GraphQL path still carries the capture.
-- End-to-end capture on a real search page. That is the manual test above.
+- The search operation is now `SearchByRawQuery` (persisted Relay
+  query, `text: null`): GET
+  `/i/api/graphql/{queryId}/SearchByRawQuery?variables=...` for
+  queries, POST `{queryId, variables}` for mutations. The terminal
+  transport is a global `fetch` lookup at call time, so the
+  `unsafeWindow` patch still intercepts; only the name matcher broke.
+- The response root and tweet nesting are unchanged
+  (`search_by_raw_query.search_timeline.timeline...`,
+  `tweet_results.result` with `legacy` + `core.user_results`, `.tweet`
+  wrapper), plus module-item nesting. The 429 seen that morning was
+  on `smartTagAttachmentCardQuery` (cashtag cards), not search.
+- The shipped bundles contain no `data-testid` literals at all: the
+  jf markup dropped `article[data-testid="tweet"]` /
+  `[data-testid="tweetText"]` / `[data-testid="User-Name"]`, which is
+  why the old DOM fallback also read zero. v0.3.2 scans `/status/`
+  links instead.
+
+Still unverified:
+
+- End-to-end capture on a real search page with v0.3.2 (GraphQL rows
+  plus DOM rows, Varuna `tweet_count` advancing). That is the manual
+  test above plus the AH-2262 live verification.
 
 ## Known limits
 
@@ -365,7 +400,7 @@ Still unverified (no logged-in X session on this VM):
 
 ## Tests
 
-`node --test scripts/x-feed-collector.test.mjs` — 28 tests, synthetic
+`node --test scripts/x-feed-collector.test.mjs` — 32 tests, synthetic
 fixtures only (invented ids, handles and text; synthetic timestamps for
 auto-refresh, no real X HTML, no credentials). Covers GraphQL parsing
 across all three nestings, cursor skipping, normalization, dedupe, queue
