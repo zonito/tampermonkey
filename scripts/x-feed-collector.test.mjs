@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.7, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.7/);
+test('header: search pages only, v0.3.8, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.8/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.7(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.6/);
   assert.doesNotMatch(src, /@version\s+0\.3\.5/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
@@ -227,7 +228,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.7');
+  assert.equal(payload.version, '0.3.8');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -851,11 +852,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.7');
+  assert.equal(P.SCRIPT_VERSION, '0.3.8');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.7', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.7');
+  assert.equal(P.formatVersionLabel(), 'v0.3.8', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.8');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -939,14 +940,14 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.isNewerVersion('0.3.7', '0.3.6'), true);
   assert.equal(P.isNewerVersion('0.3.6', '0.3.6'), false);
   assert.equal(P.isNewerVersion(null, '0.3.6'), false);
-  assert.equal(P.describeUpdateWarning('0.3.6', '0.3.7'), 'Update available: v0.3.7 (running v0.3.6)');
+  assert.equal(P.describeUpdateWarning('0.3.7', '0.3.8'), 'Update available: v0.3.8 (running v0.3.7)');
   assert.equal(P.describeUpdateWarning('0.3.6', '0.3.6'), '');
   assert.equal(P.describeUpdateWarning('0.3.6', null), '');
   assert.equal(P.SCRIPT_UPDATE_URL, 'https://raw.githubusercontent.com/zonito/tampermonkey/main/scripts/x-feed-collector.user.js');
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.7');
+  assert.equal(P.parseScriptVersion(src), '0.3.8');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1244,8 +1245,8 @@ test('AH-2289: per-chunk visit state sanitizes, upserts newest-monotonic, caps s
 });
 
 test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, priority order', () => {
-  assert.equal(P.BACKFILL_MAX_NEW, 100);
-  assert.equal(P.BACKFILL_TIME_CAP_MS, 30000);
+  assert.equal(P.BACKFILL_MAX_NEW, 250);
+  assert.equal(P.BACKFILL_TIME_CAP_MS, 60000);
   assert.equal(P.BACKFILL_STEP_MS, 1200);
   assert.equal(P.BACKFILL_START_DELAY_MS, 4000);
   assert.equal(P.BACKFILL_NO_PROGRESS_MAX, 3);
@@ -1258,9 +1259,9 @@ test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, 
   const dec = (over) => P.decideBackfillStep({ ...base, ...over });
   assert.deepEqual(dec({}), { action: 'scroll', outcome: null, newCount: 0 });
   assert.deepEqual(dec({ snapshotHit: true }), { action: 'finish', outcome: 'gap-closed', newCount: 0 });
-  assert.deepEqual(dec({ newCount: 100 }), { action: 'finish', outcome: 'capped-tweets', newCount: 100 });
-  assert.equal(dec({ newCount: 99 }).action, 'scroll', '99 new is still under the cap');
-  assert.deepEqual(dec({ activeMs: 30000 }), { action: 'finish', outcome: 'capped-time', newCount: 0 });
+  assert.deepEqual(dec({ newCount: 250 }), { action: 'finish', outcome: 'capped-tweets', newCount: 250 });
+  assert.equal(dec({ newCount: 249 }).action, 'scroll', '249 new is still under the cap');
+  assert.deepEqual(dec({ activeMs: 60000 }), { action: 'finish', outcome: 'capped-time', newCount: 0 });
   assert.equal(dec({ snapshotHit: true, newCount: 150 }).outcome, 'gap-closed', 'gap-closed beats the tweet cap when both land together');
   assert.equal(dec({ nowMs: 190000, deadlineMs: 190000 }).outcome, 'aborted-rotation', 'at the deadline the run aborts before the refresh');
   assert.equal(dec({ nowMs: 189999, deadlineMs: 190000, snapshotHit: true }).outcome, 'gap-closed', 'just before the deadline a closed gap still counts');
@@ -1270,7 +1271,7 @@ test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, 
   assert.equal(dec({ navigating: true }).outcome, 'aborted-rotation', 'a started navigation ends the run');
   assert.deepEqual(dec({ typing: true }), { action: 'wait', outcome: null, newCount: 0 }, 'typing waits without scrolling');
   assert.equal(dec({ composerOpen: true }).action, 'wait', 'an open composer waits too');
-  assert.equal(dec({ typing: true, activeMs: 30000 }).outcome, 'capped-time', 'the time cap outranks the typing wait');
+  assert.equal(dec({ typing: true, activeMs: 60000 }).outcome, 'capped-time', 'the time cap outranks the typing wait');
   assert.equal(dec({ typing: true, snapshotHit: true }).outcome, 'gap-closed', 'a closed gap outranks the typing wait');
   assert.deepEqual(dec({ noProgressSteps: 3 }), { action: 'finish', outcome: 'no-more', newCount: 0 });
   assert.equal(dec({ noProgressSteps: 2 }).action, 'scroll');
@@ -1298,8 +1299,8 @@ test('AH-2289: snapshot hit, panel labels, backfill health reuses the capture-he
   assert.equal(P.formatBackfillLabel({ status: 'running', newCount: 3 }), '3 new, scrolling');
   assert.equal(P.formatBackfillLabel({ status: 'waiting', newCount: 0 }), 'waiting (typing)');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'gap-closed', newCount: 42 }), '42 new, gap closed');
-  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-tweets', newCount: 100 }), 'capped at 100 new');
-  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-time', newCount: 7 }), '7 new, time cap (30s)');
+  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-tweets', newCount: 250 }), 'capped at 250 new');
+  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-time', newCount: 7 }), '7 new, time cap (60s)');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'no-more', newCount: 0 }), '0 new, end of timeline');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'aborted-rotation', newCount: 5 }), '5 new, aborted before refresh');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'aborted-user', newCount: 5 }), '5 new, stopped (you scrolled)');
@@ -1322,63 +1323,94 @@ test('AH-2289: snapshot hit, panel labels, backfill health reuses the capture-he
   assert.equal(P.evaluateBackfillHealth({ zeroStreak: 2, outcome: 'no-more', newCount: 0, hadSnapshot: true, paused: true }).zeroStreak, 2, 'paused sessions leave the streak untouched');
 });
 
-test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy past cap stops at 100', () => {
-  // Drive the pure pieces as the browser loop does: the snapshot is
-  // seeded into dedupe, the initial viewport settles first, then
-  // 20-tweet pages arrive newest-first until a snapshot id appears.
+test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy past cap stops at 250', () => {
+  // Drive the pure pieces as the browser loop does, boundary-aware
+  // (AH-2301): the snapshot is seeded into dedupe, the initial
+  // viewport settles first, then 20-tweet pages arrive newest-first
+  // until a captured id reaches the persisted boundary. Scroll
+  // progress is fresh captures OR a deeper oldest id reached.
   function rangeDesc(hi, lo) {
     const out = [];
     for (let id = hi; id >= lo; id--) out.push(String(id));
     return out;
   }
-  function driveBackfill(snapshotIds, streamIds, initialCount) {
-    const snapshot = new Set(snapshotIds);
-    const seen = new Set(snapshotIds);
+  function driveVisit(opts) {
+    const snapshot = new Set(opts.snapshotIds);
+    const boundaryId = opts.boundaryId || null;
+    const seen = new Set(opts.snapshotIds);
     let idx = 0;
     const takeBatch = () => {
-      const batch = streamIds.slice(idx, idx + 20).map((id) => ({ id }));
+      const batch = opts.streamIds.slice(idx, idx + 20).map((id) => ({ id }));
       idx += batch.length;
       return batch;
     };
     const initial = [];
-    while (initial.length < initialCount && idx < streamIds.length) initial.push(...takeBatch());
-    P.dedupeNew(initial, seen);
+    while (initial.length < (opts.initialCount || 20) && idx < opts.streamIds.length) initial.push(...takeBatch());
+    const captured = P.dedupeNew(initial, seen).map((t) => t.id);
     let newCount = 0;
     let outcome = null;
-    if (snapshotIds.length && P.idsIntersectSnapshot(initial, snapshot)) outcome = 'gap-closed';
+    let closingIds = null;
+    if (P.idsReachBoundary(initial, boundaryId, snapshot)) {
+      outcome = 'gap-closed';
+      closingIds = initial.map((t) => t.id);
+    }
     let activeMs = 0;
     let noProgress = 0;
     let now = 100000;
+    let deepest = null;
+    let deepestAtLastStep = null;
+    let steps = 0;
     while (!outcome) {
       const batch = takeBatch();
-      const hit = P.idsIntersectSnapshot(batch, snapshot);
+      const hit = P.idsReachBoundary(batch, boundaryId, snapshot);
+      if (hit && !closingIds) closingIds = batch.map((t) => t.id);
       const fresh = P.dedupeNew(batch, seen);
       newCount += fresh.length;
+      for (const t of fresh) captured.push(t.id);
+      const batchOldest = P.oldestTweetId(batch);
+      if (batchOldest && (!deepest || P.compareTweetIds(batchOldest, deepest) < 0)) deepest = batchOldest;
       activeMs = P.accrueBackfillActiveMs(activeMs, now, now + P.BACKFILL_STEP_MS);
       now += P.BACKFILL_STEP_MS;
-      if (fresh.length > 0) noProgress = 0;
-      else noProgress += 1;
-      const d = P.decideBackfillStep({ newCount, activeMs, nowMs: now, deadlineMs: 0, snapshotHit: hit, noProgressSteps: noProgress });
+      steps += 1;
+      const progressed = fresh.length > 0 ||
+        (deepest && (!deepestAtLastStep || P.compareTweetIds(deepest, deepestAtLastStep) < 0));
+      if (steps > 1 && progressed) noProgress = 0;
+      else if (steps > 1) noProgress += 1;
+      deepestAtLastStep = deepest;
+      const d = P.decideBackfillStep({ newCount, activeMs, nowMs: now, deadlineMs: 0, boundaryHit: hit, noProgressSteps: noProgress });
       if (d.action === 'finish') outcome = d.outcome;
+      if (!outcome && opts.stopAfterSteps && steps >= opts.stopAfterSteps) outcome = 'aborted-rotation';
     }
-    return { outcome, newCount, label: P.formatBackfillLabel({ status: 'done', outcome, newCount }) };
+    const boundaryAfter = outcome === 'gap-closed'
+      ? P.boundaryOnGapClosed(boundaryId, closingIds, snapshot)
+      : boundaryId;
+    return { outcome, newCount, captured, boundaryAfter, label: P.formatBackfillLabel({ status: 'done', outcome, newCount }) };
   }
   const snapshot50 = rangeDesc(1049, 1000);
   // 62 tweets posted during the ~15 min gap: 20 in the first viewport,
-  // 42 more below it, then last visit's newest (1049) closes the gap.
-  assert.deepEqual(driveBackfill(snapshot50, rangeDesc(1111, 1000), 20), {
+  // 42 more below it, then the boundary (1000) closes the gap.
+  const busy = driveVisit({ snapshotIds: snapshot50, boundaryId: '1000', streamIds: rangeDesc(1111, 1000), initialCount: 20 });
+  assert.deepEqual({ outcome: busy.outcome, newCount: busy.newCount, label: busy.label }, {
     outcome: 'gap-closed', newCount: 42, label: '42 new, gap closed'
-  }, 'busy chunk scrolls until the first already-seen id, exactly the missed tweets');
-  // Quiet chunk: the first viewport already reaches seen tweets.
-  assert.deepEqual(driveBackfill(snapshot50, rangeDesc(1055, 1000), 20), {
+  }, 'busy chunk scrolls until the boundary, exactly the missed tweets');
+  assert.equal(busy.boundaryAfter, '1000', 'closing at the boundary leaves the boundary at the crossing id');
+  // Quiet chunk: the first viewport is all already-seen; scrolling
+  // re-walks seen pages (deepest still advances) to the boundary.
+  const quiet = driveVisit({ snapshotIds: snapshot50, boundaryId: '1000', streamIds: rangeDesc(1055, 1000), initialCount: 20 });
+  assert.deepEqual({ outcome: quiet.outcome, newCount: quiet.newCount, label: quiet.label }, {
     outcome: 'gap-closed', newCount: 0, label: '0 new, gap closed'
-  }, 'quiet chunk stops at once without scrolling');
-  // Very busy chunk: the 100-new cap stops the scroll before the boundary.
-  assert.deepEqual(driveBackfill(snapshot50, rangeDesc(5000, 1000), 20), {
-    outcome: 'capped-tweets', newCount: 100, label: 'capped at 100 new'
-  }, 'the cap bounds busy chunks; the remainder is picked up next visit');
-  // First ever visit (no snapshot): short timeline ends by no-progress.
-  assert.deepEqual(driveBackfill([], rangeDesc(300, 280), 20), {
+  }, 'quiet chunk closes at the boundary without recapturing');
+  // Very busy chunk: the 250-new cap stops the scroll before the
+  // boundary; the boundary does not move, so the next visit digs on.
+  const capped = driveVisit({ snapshotIds: snapshot50, boundaryId: '1000', streamIds: rangeDesc(5000, 1000), initialCount: 20 });
+  assert.equal(capped.outcome, 'capped-tweets', 'the cap bounds busy chunks');
+  assert.ok(capped.newCount >= 250, 'page granularity crosses the cap before the decision lands (got ' + capped.newCount + ')');
+  assert.equal(capped.label, 'capped at 250 new');
+  assert.equal(capped.boundaryAfter, '1000', 'a capped visit never advances the boundary');
+  // First ever visit (no snapshot, no boundary): short timeline ends
+  // by no-progress once the deepest id stops advancing.
+  const first = driveVisit({ snapshotIds: [], boundaryId: null, streamIds: rangeDesc(300, 280), initialCount: 20 });
+  assert.deepEqual({ outcome: first.outcome, newCount: first.newCount, label: first.label }, {
     outcome: 'no-more', newCount: 1, label: '1 new, end of timeline'
   }, 'without a snapshot the run ends at the end of the timeline, never loops');
   // Dedupe across the boundary: snapshot ids are never re-captured.
@@ -1386,13 +1418,142 @@ test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy
   assert.equal(P.dedupeNew(rangeDesc(1050, 1040).map((id) => ({ id })), seen).length, 1, 'only the one gap tweet (1050) is fresh at the boundary');
 });
 
+test('AH-2301 regression: a hole below a fresh first page is dug out next visit, not sealed', () => {
+  // Synthetic replay of the missed $NBIS tweet class (fake ids only):
+  // visit A captures a fresh first page plus two scroll pages, then
+  // the rotation deadline aborts it (hidden-tab visit). The hole
+  // tweet ('1450') sits below everything A reached. Under the
+  // v0.3.7 any-snapshot-id rule, visit B would stop scrolling at
+  // A's first-page ids — which are in B's snapshot, far above the
+  // hole — and the hole would never be captured. Under the
+  // boundary rule B scrolls past those seen ids to the persisted
+  // boundary and captures the hole tweet on the way.
+  function rangeDesc(hi, lo) {
+    const out = [];
+    for (let id = hi; id >= lo; id--) out.push(String(id));
+    return out;
+  }
+  function driveVisit(opts) {
+    const snapshot = new Set(opts.snapshotIds);
+    const boundaryId = opts.boundaryId || null;
+    const seen = new Set(opts.snapshotIds);
+    let idx = 0;
+    const takeBatch = () => {
+      const batch = opts.streamIds.slice(idx, idx + 20).map((id) => ({ id }));
+      idx += batch.length;
+      return batch;
+    };
+    const initial = [];
+    while (initial.length < (opts.initialCount || 20) && idx < opts.streamIds.length) initial.push(...takeBatch());
+    const captured = P.dedupeNew(initial, seen).map((t) => t.id);
+    let newCount = 0;
+    let outcome = null;
+    let closingIds = null;
+    if (P.idsReachBoundary(initial, boundaryId, snapshot)) {
+      outcome = 'gap-closed';
+      closingIds = initial.map((t) => t.id);
+    }
+    let noProgress = 0;
+    let deepest = null;
+    let deepestAtLastStep = null;
+    let steps = 0;
+    while (!outcome) {
+      const batch = takeBatch();
+      const hit = P.idsReachBoundary(batch, boundaryId, snapshot);
+      if (hit && !closingIds) closingIds = batch.map((t) => t.id);
+      const fresh = P.dedupeNew(batch, seen);
+      newCount += fresh.length;
+      for (const t of fresh) captured.push(t.id);
+      const batchOldest = P.oldestTweetId(batch);
+      if (batchOldest && (!deepest || P.compareTweetIds(batchOldest, deepest) < 0)) deepest = batchOldest;
+      steps += 1;
+      const progressed = fresh.length > 0 ||
+        (deepest && (!deepestAtLastStep || P.compareTweetIds(deepest, deepestAtLastStep) < 0));
+      if (steps > 1 && progressed) noProgress = 0;
+      else if (steps > 1) noProgress += 1;
+      deepestAtLastStep = deepest;
+      const d = P.decideBackfillStep({ newCount, activeMs: 0, nowMs: 100000, deadlineMs: 0, boundaryHit: hit, noProgressSteps: noProgress });
+      if (d.action === 'finish') outcome = d.outcome;
+      if (!outcome && opts.stopAfterSteps && steps >= opts.stopAfterSteps) outcome = 'aborted-rotation';
+    }
+    const boundaryAfter = outcome === 'gap-closed'
+      ? P.boundaryOnGapClosed(boundaryId, closingIds, snapshot)
+      : boundaryId;
+    return { outcome, newCount, captured, boundaryAfter };
+  }
+  const snapshotA = rangeDesc(1049, 1000);
+  const streamA = [...rangeDesc(2000, 1981), ...rangeDesc(1500, 1000)];
+  const visitA = driveVisit({ snapshotIds: snapshotA, boundaryId: '1000', streamIds: streamA, initialCount: 20, stopAfterSteps: 2 });
+  assert.equal(visitA.outcome, 'aborted-rotation', 'visit A ends unclosed (rotation deadline)');
+  assert.equal(visitA.boundaryAfter, '1000', 'visit A leaves the boundary untouched');
+  assert.ok(!visitA.captured.includes('1450'), 'the hole tweet is below everything visit A reached');
+
+  const snapshotB = [...snapshotA, ...visitA.captured];
+  const streamB = [...rangeDesc(2100, 1981), ...rangeDesc(1500, 1000)];
+  // Old-rule evidence: walking B's pages newest-first, the first
+  // batch containing a snapshot-B id arrives well before the hole.
+  const snapB = new Set(snapshotB);
+  let oldRuleStopPage = -1;
+  for (let p = 0; p * 20 < streamB.length; p++) {
+    const page = streamB.slice(p * 20, p * 20 + 20).map((id) => ({ id }));
+    if (P.idsIntersectSnapshot(page, snapB)) { oldRuleStopPage = p; break; }
+  }
+  assert.ok(oldRuleStopPage >= 0, 'v0.3.7 rule would meet a snapshot id during visit B');
+  const pagesToHole = Math.floor(streamB.indexOf('1450') / 20);
+  assert.ok(oldRuleStopPage < pagesToHole, 'v0.3.7 rule stops above the hole: the hole is sealed');
+
+  const visitB = driveVisit({ snapshotIds: snapshotB, boundaryId: visitA.boundaryAfter, streamIds: streamB, initialCount: 20 });
+  assert.ok(visitB.captured.includes('1450'), 'AH-2301: the hole tweet class is captured on the next visit');
+  assert.ok(!['aborted-rotation'].includes(visitB.outcome) || visitB.captured.includes('1450'), 'captured before any abort');
+  assert.equal(visitB.boundaryAfter, '1000', 'boundary only moves on a gap-closed finish');
+});
+
+test('AH-2301: boundary helpers — reach test, advance choice, sanitize and record', () => {
+  assert.equal(P.oldestTweetId(['100', '99', '101']), '99');
+  assert.equal(P.oldestTweetId([]), null);
+  assert.equal(P.oldestTweetId([{ id: '7' }, { id: '9' }]), '7');
+  // With a boundary set, snapshot membership alone does not close.
+  assert.equal(P.idsReachBoundary([{ id: '1500' }], '1000', ['1500', '1049']), false, 'seen id above the boundary is not a close');
+  assert.equal(P.idsReachBoundary([{ id: '1000' }], '1000', []), true, 'the boundary id itself closes');
+  assert.equal(P.idsReachBoundary([{ id: '999' }], '1000', []), true, 'below the boundary closes');
+  assert.equal(P.idsReachBoundary([{ id: '1001' }], '1000', []), false);
+  // Legacy fallback: no boundary -> snapshot-set test.
+  assert.equal(P.idsReachBoundary([{ id: '1049' }], null, ['1049']), true, 'legacy state keeps the v0.3.7 test');
+  assert.equal(P.idsReachBoundary([{ id: '1049' }], '', ['1049']), true);
+  assert.equal(P.idsReachBoundary([{ id: '1049' }], 'junk', ['1049']), true, 'a junk boundary falls back to the snapshot test');
+  // Advance: largest closing id at/below the previous boundary.
+  assert.equal(P.boundaryOnGapClosed('1000', ['1005', '1000', '995', '42'], ['1000']), '1000', 'stray ancient ids never win past the crossing');
+  assert.equal(P.boundaryOnGapClosed('1000', ['1005', '999', '990'], []), '999');
+  assert.equal(P.boundaryOnGapClosed('1000', ['1005'], []), '1000', 'no trigger keeps the previous boundary');
+  // Legacy advance: smallest snapshot id in the closing batch.
+  assert.equal(P.boundaryOnGapClosed(null, ['1050', '1040', '1030'], ['1040', '1030', '900']), '1030');
+  assert.equal(P.boundaryOnGapClosed(null, ['1050'], ['900']), null, 'no snapshot trigger: still no boundary');
+  // Sanitize + record.
+  const entry = P.sanitizeChunkVisitEntry('K', { seenIds: ['3', '2'], boundaryId: '2' });
+  assert.equal(entry.boundaryId, '2', 'digit boundary survives sanitize');
+  assert.equal(P.sanitizeChunkVisitEntry('K', { seenIds: ['3'], boundaryId: 'x9' }).boundaryId, null, 'junk boundary sanitizes to null');
+  assert.equal(P.sanitizeChunkVisitEntry('K', { seenIds: ['3'] }).boundaryId, null, 'legacy entries have no boundary');
+  let m = P.recordChunkBackfill({}, 'K', { outcome: 'capped-tweets', newCount: 250 }, 1765873600000);
+  assert.equal(m.K.boundaryId, null, 'non-closing finishes never set a boundary');
+  m = P.recordChunkBackfill(m, 'K', { outcome: 'gap-closed', newCount: 3 }, 1765877200000, '1000');
+  assert.equal(m.K.boundaryId, '1000', 'gap-closed finish advances the boundary');
+  m = P.recordChunkBackfill(m, 'K', { outcome: 'capped-tweets', newCount: 250 }, 1765880800000);
+  assert.equal(m.K.boundaryId, '1000', 'later capped visits keep the boundary');
+  m = P.recordChunkBackfill(m, 'K', { outcome: 'gap-closed', newCount: 1 }, 1765884400000, 'junk');
+  assert.equal(m.K.boundaryId, '1000', 'junk boundary values never overwrite');
+});
+
 test('AH-2289 wiring: snapshot seeding, scroll steps reuse capture paths, gates, deadline, panel row, storage', () => {
   // Snapshot frozen from GM storage and seeded into the dedupe set.
   assert.match(src, /gmGet\('chunkVisitState', \{\}\)/);
   assert.match(src, /sanitizeChunkVisitState\(gmGet\('chunkVisitState', \{\}\)\)/);
   assert.match(src, /state\.seen\.add\(entry\.seenIds\[i\]\)/, 'snapshot ids seed the dedupe set so boundary tweets are not re-sent');
-  assert.match(src, /idsIntersectSnapshot\(tweets, bf\.snapshot\)/, 'ingest checks incoming batches against the frozen snapshot');
+  assert.match(src, /idsReachBoundary\(tweets, bf\.boundaryId, bf\.snapshot\)/, 'ingest checks incoming batches against the persisted boundary (AH-2301)');
   assert.match(src, /bf\.newCount \+= fresh\.length/, 'scroll-caused fresh tweets count against the cap');
+  assert.match(src, /boundaryOnGapClosed\(bf\.boundaryId, bf\.closingIds, bf\.snapshot\)/, 'only a gap-closed finish advances the boundary (AH-2301)');
+  assert.match(src, /boundaryHit: bf\.gapHit/, 'tick decision uses the boundary hit');
+  assert.match(src, /function restartBackfillOnVisible\(\)/, 'becoming visible re-runs an unclosed backfill (AH-2301)');
+  assert.match(src, /restartBackfillOnVisible\(\);/, 'visibility change hooks the backfill restart');
   assert.match(src, /upsertChunkSeenIds\(state\.chunkVisitState, bf\.chunkKey/, 'fresh captures record into per-chunk state');
   assert.match(src, /gmSet\('chunkVisitState', state\.chunkVisitState\)/);
   assert.match(src, /gmSet\('backfillZeroStreak', health\.zeroStreak\)/);

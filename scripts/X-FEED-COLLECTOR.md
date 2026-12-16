@@ -105,6 +105,18 @@ explicitly not in this script.
   at once, and tweets posted while a chunk was unobserved (~15 min)
   are no longer lost past the first viewport. See "Scroll-backfill"
   below.
+- Scroll-backfill boundary (v0.3.8, AH-2301): after a material $NBIS
+  tweet posted during the other chunk's rotation slot was never
+  captured (16 Dec 21:00Z), gap closing became boundary-based: each
+  chunk persists a boundary id (deepest contiguously covered tweet)
+  that only a gap-closed finish advances, and backfill scrolls until
+  a captured id reaches that boundary — a fresh first page from an
+  earlier visit no longer seals an open hole below it. Scroll
+  progress counts deepest-id advance (re-walking seen tweets above
+  an open hole is progress), caps are 250 new / 60s active, and
+  making the tab visible again re-runs an unclosed backfill (hidden
+  timers are throttled to ~1/min and X does not paginate hidden).
+  Varuna's search-feed status flags dense-surrounded capture holes.
 
 ## What it never does
 
@@ -316,15 +328,19 @@ Behaviour:
     (wheel/touch/scroll keys), the run aborts at once and their
     position is kept. A quiet chunk whose first viewport already
     reaches seen tweets never scrolls at all.
-  - Stop conditions, whichever first: a snapshot id appears
-    (`gap closed`); 100 newly captured tweets (`capped at 100 new`);
-    30s of active scrolling (`time cap (30s)` — timer-throttle gaps
-    count at most 3s per step, so a hidden tab's ~1/min timers do
-    not burn the budget); 3 steps with no new tweet (`end of
-    timeline`); or the wall-clock deadline 10s before the next
+  - Stop conditions, whichever first: a captured id reaches the
+    persisted boundary (`gap closed` — legacy state without a
+    boundary falls back to the first snapshot id); 250 newly
+    captured tweets (`capped at 250 new`); 60s of active scrolling
+    (`time cap (60s)` — timer-throttle gaps count at most 3s per
+    step, so a hidden tab's ~1/min timers do not burn the budget);
+    3 steps with neither a new tweet nor a deeper oldest id (`end
+    of timeline`); or the wall-clock deadline 10s before the next
     auto-refresh (`aborted before refresh`) so rotation is never
     delayed. The backfill always finishes or aborts inside the
-    current 5-minute window.
+    current 5-minute window. Only a `gap closed` finish advances
+    the boundary; every other outcome leaves it in place for the
+    next visit (or the visibility-change re-run).
   - Gates: never scrolls while the user is typing or a composer/
     modal is open (the run waits, panel `waiting (typing)`, then
     resumes), while Paused (`stopped (paused)`), or while a
@@ -334,7 +350,7 @@ Behaviour:
     fallback into the same dedupe, queue+retry and send path — the
     backfill adds no fetches and no send path of its own.
   - Observation: the panel Backfill row (after Next rotation) shows
-    e.g. `42 new, gap closed` or `capped at 100 new` (tooltip: chunk
+    e.g. `42 new, gap closed` or `capped at 250 new` (tooltip: chunk
     key, snapshot size, newest snapshot id); the console logs
     `backfill start:` / `backfill done:` with the same text. An SPA
     navigation onto a different chunk re-freezes the snapshot and
