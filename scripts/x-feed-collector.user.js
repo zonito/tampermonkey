@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.5
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
+// @version      0.3.6
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -14,6 +14,7 @@
 // @grant        unsafeWindow
 // @connect      127.0.0.1
 // @connect      localhost
+// @connect      raw.githubusercontent.com
 // ==/UserScript==
 
 (function () {
@@ -30,7 +31,13 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.5';
+  var SCRIPT_VERSION = '0.3.6';
+  // Raw script URL for the hourly stale-version check (AH-2288). The
+  // check fetches only the header bytes (Range request, first 4 KB
+  // parsed) and never blocks or delays capture.
+  var SCRIPT_UPDATE_URL = 'https://raw.githubusercontent.com/zonito/tampermonkey/main/scripts/x-feed-collector.user.js';
+  var VERSION_CHECK_MS = 60 * 60 * 1000;
+  var VERSION_HEADER_BYTES = 4096;
   // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
   // @connect 127.0.0.1 above covers this host; the panel URL setting
   // still overrides for the standalone test collector on port 8765.
@@ -647,33 +654,68 @@
     return { fromIndex: from, nextIndex: nextChunkIndex(from, n), fallback: fallback };
   }
 
+  // Plain-words unmatched explainer (AH-2288; builds on AH-2274).
+  // A server regroup can leave the tab on a query that is no chunk any
+  // more (e.g. chunk 3 became "$CBRS OR $NVDA" while the tab still
+  // shows "$NVDA" only). The panel must say why, in full sentences,
+  // and what happens next — never a truncated label. The persisted
+  // chunk is the rotation base, so it is the chunk named first.
+  function describeUnmatchedExplainer(q, chunks, persistedIndex) {
+    var list = chunks || [];
+    var idx = chunkIndexForQuery(q, list);
+    if (!list.length || idx >= 0) {
+      return { isUnmatched: false, fromIndex: null, nextIndex: null, explainer: '', nextText: '', warning: '' };
+    }
+    var from = Math.floor(Number(persistedIndex));
+    if (!(from >= 0) || from >= list.length) from = 0;
+    var pageQuery = String(q || '').trim();
+    var shown = pageQuery ? ('this tab shows ' + pageQuery + ' only') : 'this tab has no search query';
+    var explainer = 'Chunk ' + (from + 1) + ' is now ' + String(list[from]) + '; ' + shown;
+    var rot = nextRotationTarget(-1, from, list.length);
+    var nextText = rot
+      ? 'Next refresh moves to chunk ' + (rot.nextIndex + 1) + '/' + list.length + ': ' + String(list[rot.nextIndex])
+      : 'Next refresh reloads this tab';
+    return {
+      isUnmatched: true,
+      fromIndex: from,
+      nextIndex: rot ? rot.nextIndex : null,
+      explainer: explainer,
+      nextText: nextText,
+      warning: explainer + ' · ' + nextText
+    };
+  }
+
   // Panel match state (AH-2274): matched chunk "n/N" plus the chunk
-  // text, or an explicit unmatched state naming the page query and
-  // the persisted chunk rotation will advance from — a stuck tab is
-  // visible instead of silently showing the persisted chunk.
+  // text, or an explicit unmatched state. Since AH-2288 the unmatched
+  // labels are the plain-words explainer in full (no truncation): the
+  // Chunk row names the next-refresh target and the Server query row
+  // carries the explainer sentence.
   function describeChunkMatch(q, chunks, persistedIndex) {
     var list = chunks || [];
     var idx = chunkIndexForQuery(q, list);
     if (!list.length) {
-      return { matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-' };
+      return { matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-', explainer: '', nextText: '' };
     }
     if (idx >= 0) {
       return {
         matchedIndex: idx,
         isMatched: true,
         chunkLabel: (idx + 1) + '/' + list.length,
-        queryLabel: String(list[idx])
+        queryLabel: String(list[idx]),
+        explainer: '',
+        nextText: ''
       };
     }
-    var from = Number(persistedIndex);
-    if (!(from >= 0) || from >= list.length) from = 0;
-    from = Math.floor(from);
-    var pageQuery = String(q || '').trim();
+    var exp = describeUnmatchedExplainer(q, list, persistedIndex);
     return {
       matchedIndex: -1,
       isMatched: false,
-      chunkLabel: 'unmatched (rotates from ' + (from + 1) + '/' + list.length + ')',
-      queryLabel: 'unmatched: ' + (pageQuery || '-')
+      chunkLabel: 'unmatched — ' + (exp.nextIndex !== null && exp.nextIndex !== undefined
+        ? 'next refresh moves to chunk ' + (exp.nextIndex + 1) + '/' + list.length
+        : 'next refresh reloads this tab'),
+      queryLabel: exp.explainer,
+      explainer: exp.explainer,
+      nextText: exp.nextText
     };
   }
 
@@ -830,6 +872,263 @@
     return { action: 'navigate', landed: false, retries: used + 1 };
   }
 
+  // ---- Robustness guards (AH-2288, v0.3.6) ----
+  // The December misses were all silent: rotation reloading onto the
+  // same chunk for hours, a zero-capture outage after an X frontend
+  // rename, a stale script version nobody could confirm in the tab,
+  // and an "unmatched" tab explained only by a truncated label. These
+  // pure helpers turn each pattern into a visible panel warning (and,
+  // for stalls, a recovery navigation) instead of silent success.
+
+  // Stale-version check: parse @version out of the first bytes of the
+  // raw script only, so the hourly fetch stays tiny.
+  function parseScriptVersion(text) {
+    var head = String(text || '').slice(0, VERSION_HEADER_BYTES);
+    var m = head.match(/@version\s+([0-9]+(?:\.[0-9]+)*)/);
+    return m ? m[1] : null;
+  }
+
+  function compareVersions(a, b) {
+    var pa = String(a || '0').split('.');
+    var pb = String(b || '0').split('.');
+    var len = Math.max(pa.length, pb.length);
+    for (var i = 0; i < len; i++) {
+      var na = Number(pa[i]);
+      var nb = Number(pb[i]);
+      if (!(na >= 0)) na = 0;
+      if (!(nb >= 0)) nb = 0;
+      if (na > nb) return 1;
+      if (na < nb) return -1;
+    }
+    return 0;
+  }
+
+  function isNewerVersion(candidate, current) {
+    if (!candidate) return false;
+    return compareVersions(candidate, current || SCRIPT_VERSION) > 0;
+  }
+
+  // "Update available: vX.Y.Z (running vA.B.C)", or '' when current.
+  function describeUpdateWarning(runningVersion, latestVersion) {
+    var running = String(runningVersion || SCRIPT_VERSION);
+    if (!isNewerVersion(latestVersion, running)) return '';
+    return 'Update available: ' + formatVersionLabel(latestVersion) + ' (running ' + formatVersionLabel(running) + ')';
+  }
+
+  // ---- Rotation journal (last 3 attempts with outcomes) ----
+  var ROTATION_JOURNAL_MAX = 3;
+  var JOURNAL_OUTCOMES = ['pending', 'landed', 'gave-up', 'stalled', 'unmatched'];
+
+  function journalOutcome(v) {
+    var o = String(v || 'pending');
+    for (var i = 0; i < JOURNAL_OUTCOMES.length; i++) {
+      if (JOURNAL_OUTCOMES[i] === o) return o;
+    }
+    return 'pending';
+  }
+
+  // One journal entry from a rotation attempt (buildRotationAttempt
+  // shape) plus its outcome. Returns null on invalid attempt input.
+  function buildRotationJournalEntry(attempt, outcome) {
+    if (!attempt || !(Number(attempt.nextIndex) >= 0)) return null;
+    var nextIndex = Math.floor(Number(attempt.nextIndex));
+    var fromIndex = Math.floor(Number(attempt.fromIndex));
+    if (!(fromIndex >= 0)) fromIndex = nextIndex;
+    var atMs = Number(attempt.atMs);
+    if (!(atMs > 0)) atMs = Date.now();
+    var retries = Math.floor(Number(attempt.retries));
+    if (!(retries >= 0)) retries = 0;
+    return {
+      fromIndex: fromIndex,
+      nextIndex: nextIndex,
+      targetUrl: String(attempt.targetUrl || ''),
+      where: String(attempt.where || 'rotation'),
+      atMs: atMs,
+      retries: retries,
+      outcome: journalOutcome(outcome)
+    };
+  }
+
+  function sanitizeRotationJournal(journal) {
+    var list = Array.isArray(journal) ? journal : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var e = buildRotationJournalEntry(list[i], list[i] && list[i].outcome);
+      if (e) out.push(e);
+    }
+    return out.slice(-ROTATION_JOURNAL_MAX);
+  }
+
+  function appendRotationJournal(journal, entry) {
+    var out = sanitizeRotationJournal(journal);
+    if (entry) out.push(entry);
+    return out.slice(-ROTATION_JOURNAL_MAX);
+  }
+
+  function updateLatestRotationOutcome(journal, outcome) {
+    var out = sanitizeRotationJournal(journal);
+    if (!out.length) return out;
+    var last = out[out.length - 1];
+    out[out.length - 1] = {
+      fromIndex: last.fromIndex, nextIndex: last.nextIndex, targetUrl: last.targetUrl,
+      where: last.where, atMs: last.atMs, retries: last.retries, outcome: journalOutcome(outcome)
+    };
+    return out;
+  }
+
+  // Multi-line panel text (behind the details toggle): one line per
+  // attempt, newest last — "3/3 -> 1/3 · landed · 10:19 · where".
+  function formatRotationJournal(journal, chunkCount) {
+    var list = sanitizeRotationJournal(journal);
+    if (!list.length) return '-';
+    var n = Number(chunkCount) || 0;
+    var lines = [];
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      var label = (e.fromIndex + 1) + '/' + n + ' -> ' + (e.nextIndex + 1) + '/' + n;
+      var when = '';
+      try { when = new Date(Number(e.atMs)).toLocaleTimeString(); } catch (err) { when = ''; }
+      lines.push(label + ' · ' + e.outcome + (when ? ' · ' + when : '') + (e.where ? ' · ' + e.where : ''));
+    }
+    return lines.join('\n');
+  }
+
+  // ---- Stall detection ----
+  // Each load records where it landed (matched chunk index, or -1 for
+  // unmatched). Normal rotation cycles 1 -> 2 -> 3 -> 1, so every
+  // landing differs from the previous one. Two consecutive landings
+  // on the same chunk — or two consecutive unmatched landings — mean
+  // refreshes are firing without moving: the stall pattern that left
+  // Varuna ingest NVDA-only for hours on 16 Dec.
+  function describeStallWarning(landed, chunkCount, persistedIndex) {
+    var n = Math.floor(Number(chunkCount)) || 0;
+    if (n <= 1 || !landed) return '';
+    var same = Math.floor(Number(landed.consecutiveSame)) || 0;
+    var unm = Math.floor(Number(landed.consecutiveUnmatched)) || 0;
+    if (same >= 2 && Number(landed.lastLandedIndex) >= 0) {
+      return 'Rotation stuck on chunk ' + (Math.floor(Number(landed.lastLandedIndex)) + 1) + '/' + n + ', ' + same + ' refreshes on the same chunk';
+    }
+    if (unm >= 2) {
+      var rot = nextRotationTarget(-1, persistedIndex, n);
+      var target = rot ? ('chunk ' + (rot.nextIndex + 1) + '/' + n) : ('chunk ' + (n) + '/' + n);
+      return 'Tab unmatched for ' + unm + ' refreshes; next refresh moves to ' + target;
+    }
+    return '';
+  }
+
+  function evaluateRotationOutcome(prev, matchedIndex, chunkCount, persistedIndex) {
+    var n = Math.floor(Number(chunkCount)) || 0;
+    var matched = Math.floor(Number(matchedIndex));
+    if (!(matched >= 0)) matched = -1;
+    var p = prev || {};
+    var last = (p.lastLandedIndex === null || p.lastLandedIndex === undefined) ? null : Math.floor(Number(p.lastLandedIndex));
+    if (n <= 1) {
+      var single = { lastLandedIndex: matched, consecutiveSame: 0, consecutiveUnmatched: 0 };
+      return {
+        lastLandedIndex: single.lastLandedIndex, consecutiveSame: 0, consecutiveUnmatched: 0,
+        stalled: false, stallKind: null, warning: ''
+      };
+    }
+    var same = 0;
+    var unm = 0;
+    if (matched < 0) {
+      unm = (last === -1) ? (Math.floor(Number(p.consecutiveUnmatched)) || 0) + 1 : 1;
+      same = 0;
+    } else if (last === matched) {
+      same = (Math.floor(Number(p.consecutiveSame)) || 0) + 1;
+      if (!(same >= 2)) same = 2;
+      unm = 0;
+    } else {
+      same = 1;
+      unm = 0;
+    }
+    var landed = { lastLandedIndex: matched, consecutiveSame: same, consecutiveUnmatched: unm };
+    var warning = describeStallWarning(landed, n, persistedIndex);
+    return {
+      lastLandedIndex: matched,
+      consecutiveSame: same,
+      consecutiveUnmatched: unm,
+      stalled: !!warning,
+      stallKind: same >= 2 ? 'same' : (unm >= 2 ? 'unmatched' : null),
+      warning: warning
+    };
+  }
+
+  // Recovery decision for a detected stall: navigate (via the page
+  // window, in navigateToQuery) to the expected chunk when one is
+  // pending, else to the next rotation target. Typing/composer defer
+  // without consuming anything; exhausted post-navigation retries
+  // mean "log it loudly and let the next auto-refresh retry" instead
+  // of looping navigations on every load.
+  function decideStallRecovery(input) {
+    var o = input || {};
+    var n = Math.floor(Number(o.chunkCount)) || 0;
+    var landed = o.landed || {};
+    var same = Math.floor(Number(landed.consecutiveSame)) || 0;
+    var unm = Math.floor(Number(landed.consecutiveUnmatched)) || 0;
+    var stalled = n > 1 && (same >= 2 || unm >= 2);
+    if (!stalled) return { action: 'none', targetIndex: null };
+    if (o.typing || o.composerOpen) return { action: 'defer', targetIndex: null };
+    var matched = Math.floor(Number(o.matchedIndex));
+    if (!(matched >= 0)) matched = -1;
+    var expected = Math.floor(Number(o.expectedIndex));
+    var hasExpected = (o.expectedIndex !== null && o.expectedIndex !== undefined && expected >= 0 && expected < n);
+    var target = null;
+    if (hasExpected) {
+      target = expected;
+    } else {
+      var rot = nextRotationTarget(matched, o.persistedIndex, n);
+      target = rot ? rot.nextIndex : null;
+    }
+    if (target === null || target === undefined) return { action: 'none', targetIndex: null };
+    if (hasExpected) {
+      var used = Math.floor(Number(o.expectedRetries)) || 0;
+      if (used >= MAX_POSTNAV_RETRIES) return { action: 'log-stuck', targetIndex: target };
+    }
+    return { action: 'navigate', targetIndex: target };
+  }
+
+  // ---- Capture health (the 15 Dec zero-capture outage pattern) ----
+  // Evaluated at each auto-refresh: a session that captured nothing
+  // while the server queries fetch fine points at an X layout/rename
+  // change, not at the collector. Paused sessions and stale-query
+  // sessions prove nothing and leave the streak untouched.
+  function captureHealthWarning(zeroStreak) {
+    var z = Math.floor(Number(zeroStreak)) || 0;
+    if (z < 2) return '';
+    return 'No captures in ' + z + ' refreshes, check X layout change';
+  }
+
+  function evaluateCaptureHealth(input) {
+    var o = input || {};
+    var streak = Math.floor(Number(o.zeroStreak)) || 0;
+    if (streak < 0) streak = 0;
+    if (o.paused || !o.queriesOk) {
+      return { zeroStreak: streak, warn: streak >= 2, warning: captureHealthWarning(streak) };
+    }
+    if (Number(o.capturedThisLoad) > 0) {
+      return { zeroStreak: 0, warn: false, warning: '' };
+    }
+    streak += 1;
+    return { zeroStreak: streak, warn: streak >= 2, warning: captureHealthWarning(streak) };
+  }
+
+  // ---- Panel warnings (AH-2288) ----
+  // Fixed order, plain words: stall first (rotation not moving), then
+  // capture health, then the unmatched explainer, then the update
+  // notice. Empty strings drop out; the panel hides the box entirely
+  // when nothing is wrong.
+  function buildPanelWarnings(input) {
+    var o = input || {};
+    var out = [];
+    var keys = ['stallWarning', 'captureWarning', 'unmatchedWarning', 'updateWarning'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (typeof v === 'string' && v.trim()) out.push(v);
+    }
+    return out;
+  }
+
   // ================= PARSER END =================
 
   // ================= BROWSER SECTION =================
@@ -900,7 +1199,12 @@
     navStartedAt: null,
     lastRotationAttempt: null,
     expectedChunk: null,
-    queriesTimer: null
+    queriesTimer: null,
+    rotationJournal: [],
+    landedState: null,
+    zeroCaptureStreak: 0,
+    latestVersion: null,
+    versionTimer: null
   };
 
   // Restore the last server query config (AH-2168). It stays flagged
@@ -926,6 +1230,20 @@
     state.lastRotationAttempt = gmGet('lastRotationAttempt', null);
     state.expectedChunk = gmGet('expectedChunk', null);
   } catch (e) { /* no attempt recorded yet */ }
+
+  // Restore AH-2288 robustness state: rotation journal (last 3), the
+  // landed-chunk streaks behind stall detection, the zero-capture
+  // streak, and the last fetched script version (shown immediately,
+  // refreshed hourly in the background).
+  try {
+    state.rotationJournal = sanitizeRotationJournal(gmGet('rotationJournal', []));
+    var savedLanded = gmGet('landedState', null);
+    if (savedLanded && typeof savedLanded === 'object') state.landedState = savedLanded;
+    var savedZero = Math.floor(Number(gmGet('zeroCaptureStreak', 0))) || 0;
+    state.zeroCaptureStreak = savedZero > 0 ? savedZero : 0;
+    var savedLatest = String(gmGet('latestScriptVersion', '') || '');
+    if (/^[0-9]+(?:\.[0-9]+)*$/.test(savedLatest)) state.latestVersion = savedLatest;
+  } catch (e) { /* fresh robustness state */ }
 
   // Restore the unsent queue so a reload never silently loses tweets.
   try {
@@ -1030,6 +1348,12 @@
     if (!attempt) return;
     state.lastRotationAttempt = attempt;
     gmSet('lastRotationAttempt', attempt);
+    // Rotation journal (AH-2288): last 3 attempts with outcomes,
+    // persisted alongside so a stall pattern survives the reload and
+    // is visible in the panel details without DevTools.
+    state.rotationJournal = appendRotationJournal(
+      state.rotationJournal, buildRotationJournalEntry(attempt, 'pending'));
+    gmSet('rotationJournal', state.rotationJournal);
     state.expectedChunk = {
       index: attempt.nextIndex,
       retries: attempt.retries || 0,
@@ -1082,6 +1406,8 @@
     if (decision.action === 'clear') {
       clearExpectedChunk();
       if (decision.landed) {
+        state.rotationJournal = updateLatestRotationOutcome(state.rotationJournal, 'landed');
+        gmSet('rotationJournal', state.rotationJournal);
         log('post-navigation check OK: landed on expected chunk', exp.index + 1 + '/' + chunks.length, '(' + where + ')');
         setRefreshLog('Rotation landed on chunk ' + (exp.index + 1) + '/' + chunks.length + ' (' + where + ')');
       }
@@ -1089,6 +1415,8 @@
       return;
     }
     if (decision.action === 'giveup') {
+      state.rotationJournal = updateLatestRotationOutcome(state.rotationJournal, 'gave-up');
+      gmSet('rotationJournal', state.rotationJournal);
       log('post-navigation check FAILED: expected chunk', exp.index + 1 + '/' + chunks.length,
         'but page matched', matched >= 0 ? (matched + 1 + '/' + chunks.length) : 'no chunk',
         '(' + currentQuery() + '); exhausted ' + MAX_POSTNAV_RETRIES + ' retries, giving up');
@@ -1106,6 +1434,104 @@
     // If the re-navigation is an SPA pushState with no page load, the
     // landed page never re-runs this check on its own: re-check here.
     setTimeout(function () { checkPostNavigation('retry-recheck'); }, 10000);
+  }
+
+  // ---- Stall detection on load (AH-2288) ----
+  // Records where this load landed against the persisted streaks. A
+  // stall (2 landings on the same chunk, or 2 unmatched landings)
+  // warns in the panel and attempts recovery: navigate via the page
+  // window (navigateToQuery) to the expected/next chunk. When the
+  // post-navigation retries are already exhausted it logs "still
+  // stuck" instead of looping, and the next auto-refresh retries.
+  function recordLandedOnLoad() {
+    var chunks = settings.queries || [];
+    if (!chunks.length) return;
+    // A navigation initiated moments ago in this same page (SPA
+    // pushState, no reload) must not double-count the landing.
+    if (state.navigating) return;
+    var matched = chunkIndexForQuery(currentQuery(), chunks);
+    var persisted = persistedChunkIndex();
+    var outcome = evaluateRotationOutcome(state.landedState, matched, chunks.length, persisted);
+    state.landedState = {
+      lastLandedIndex: outcome.lastLandedIndex,
+      consecutiveSame: outcome.consecutiveSame,
+      consecutiveUnmatched: outcome.consecutiveUnmatched
+    };
+    gmSet('landedState', state.landedState);
+    var exp = state.expectedChunk || gmGet('expectedChunk', null);
+    var landedOnExpected = !!(exp && Number(exp.index) >= 0 && matched === Math.floor(Number(exp.index)));
+    if (!landedOnExpected && state.rotationJournal.length) {
+      var journalOutcomeNow = outcome.stalled ? 'stalled' : (matched < 0 ? 'unmatched' : null);
+      if (journalOutcomeNow) {
+        state.rotationJournal = updateLatestRotationOutcome(state.rotationJournal, journalOutcomeNow);
+        gmSet('rotationJournal', state.rotationJournal);
+      }
+    }
+    if (!outcome.stalled) { updatePanel(); return; }
+    log('rotation stall detected:', outcome.warning);
+    setRefreshLog(outcome.warning + '; attempting recovery');
+    var decision = decideStallRecovery({
+      landed: state.landedState,
+      matchedIndex: matched,
+      expectedIndex: (exp && Number(exp.index) >= 0) ? exp.index : null,
+      expectedRetries: exp ? (exp.retries || 0) : 0,
+      chunkCount: chunks.length,
+      persistedIndex: persisted,
+      typing: isUserTyping(),
+      composerOpen: isComposerOrModalOpen()
+    });
+    if (decision.action === 'navigate' && chunks[decision.targetIndex]) {
+      log('rotation stall recovery: navigating to chunk', decision.targetIndex + 1 + '/' + chunks.length);
+      navigateToQuery(chunks[decision.targetIndex], 'stall recovery', {
+        fromIndex: matched >= 0 ? matched : persisted,
+        nextIndex: decision.targetIndex,
+        retries: exp ? Math.floor(Number(exp.retries)) || 0 : 0
+      });
+    } else if (decision.action === 'log-stuck') {
+      log('rotation stall: still stuck — recovery exhausted (expected chunk ' +
+        (decision.targetIndex + 1) + '/' + chunks.length + '), next auto-refresh will retry; warning stays in panel');
+    } else if (decision.action === 'defer') {
+      log('rotation stall recovery deferred (typing or composer open); warning stays in panel');
+    }
+    updatePanel();
+  }
+
+  // ---- Stale-version check (AH-2288) ----
+  // On load and hourly: fetch only the first bytes of the raw script
+  // (Range request; parser also slices defensively) and compare its
+  // @version with the running one. Fire-and-forget: failures are
+  // logged and ignored, capture is never blocked or delayed.
+  function checkForUpdate() {
+    var done = function (ok, text) {
+      if (!ok) { log('update check failed (ignored; capture unaffected)'); return; }
+      var latest = parseScriptVersion(text);
+      if (!latest) { log('update check: no @version in script header (ignored)'); return; }
+      state.latestVersion = latest;
+      gmSet('latestScriptVersion', latest);
+      if (isNewerVersion(latest, SCRIPT_VERSION)) {
+        log('update check:', describeUpdateWarning(SCRIPT_VERSION, latest));
+      }
+      updatePanel();
+    };
+    try {
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url: SCRIPT_UPDATE_URL,
+          headers: { 'Range': 'bytes=0-' + (VERSION_HEADER_BYTES - 1) },
+          timeout: 10000,
+          onload: function (resp) { done(resp.status >= 200 && resp.status < 300, resp.responseText || ''); },
+          onerror: function () { done(false, ''); },
+          ontimeout: function () { done(false, ''); }
+        });
+        return;
+      }
+    } catch (e) { /* fall through to fetch */ }
+    try {
+      fetch(SCRIPT_UPDATE_URL, { headers: { 'Range': 'bytes=0-' + (VERSION_HEADER_BYTES - 1) } })
+        .then(function (resp) { return resp.text().then(function (text) { done(resp.ok, text); }); })
+        .catch(function () { done(false, ''); });
+    } catch (e) { done(false, ''); }
   }
 
   function navigateToQuery(query, where, rotation) {
@@ -1184,6 +1610,11 @@
       config.stale ? '(server stale)' : '', changed ? '(changed)' : '');
     updatePanel();
     if (!changed) return;
+    // Regrouped chunks renumber what "same chunk" means (AH-2288):
+    // reset the landed streaks so a server regroup is never reported
+    // as a rotation stall. The next landing re-baselines the streak.
+    state.landedState = null;
+    gmSet('landedState', null);
     // Navigate only when this tab is watching an old or new chunk; a
     // hand-typed different search is never hijacked. Typing/composer
     // defer until the refresh tick sees the gate clear.
@@ -1545,6 +1976,22 @@
 
   function doAutoReload(where) {
     if (state.reloadPending || state.navigating) return;
+    // Capture health (AH-2288): this refresh ends the current load
+    // session. Zero captures this load while the server queries fetch
+    // fine is the 15 Dec outage pattern (X renamed its search
+    // operation and every response was filtered out) — count it
+    // across refreshes and warn in the panel at 2.
+    var health = evaluateCaptureHealth({
+      capturedThisLoad: state.captured.length,
+      zeroStreak: state.zeroCaptureStreak,
+      queriesOk: !!(state.queriesFetchedAtMs && !state.queriesStale),
+      paused: settings.paused
+    });
+    if (health.zeroStreak !== state.zeroCaptureStreak) {
+      state.zeroCaptureStreak = health.zeroStreak;
+      gmSet('zeroCaptureStreak', health.zeroStreak);
+      if (health.warn) log('capture health:', health.warning);
+    }
     // Chunk rotation (AH-2168): on a configured chunk page, the refresh
     // interval moves to the NEXT chunk in priority order instead of
     // reloading the same search. Single-chunk configs just reload.
@@ -1694,7 +2141,7 @@
 
   function createPanel() {
     if (panelEls || !document.body) return;
-    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}#xfc-panel .xfc-row span:first-child{flex:0 0 auto;color:#8b98a5}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5;overflow-wrap:anywhere}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}#xfc-panel select{background:#0f1419;color:#e7e9ea;border:1px solid #38444d;border-radius:9999px;padding:3px 6px;font:inherit;font-size:12px}#xfc-panel .xfc-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#xfc-panel .xfc-actions button{margin:0}#xfc-panel button.xfc-link{background:none;border:none;color:#8b98a5;font-size:12px;padding:2px 4px;margin:0;text-decoration:underline;cursor:pointer}#xfc-panel .xfc-util{display:flex;gap:12px;align-items:center;margin-top:6px}#xfc-panel .xfc-settings{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:2px}#xfc-panel .xfc-details{display:none}'); } catch (e) { /* styling is best effort */ }
+    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}#xfc-panel .xfc-row span:first-child{flex:0 0 auto;color:#8b98a5}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5;overflow-wrap:anywhere}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}#xfc-panel select{background:#0f1419;color:#e7e9ea;border:1px solid #38444d;border-radius:9999px;padding:3px 6px;font:inherit;font-size:12px}#xfc-panel .xfc-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#xfc-panel .xfc-actions button{margin:0}#xfc-panel button.xfc-link{background:none;border:none;color:#8b98a5;font-size:12px;padding:2px 4px;margin:0;text-decoration:underline;cursor:pointer}#xfc-panel .xfc-util{display:flex;gap:12px;align-items:center;margin-top:6px}#xfc-panel .xfc-settings{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:2px}#xfc-panel .xfc-details{display:none}#xfc-panel .xfc-warnings{display:none;background:#3b2f0b;color:#ffd479;border:1px solid #8a6d1a;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}#xfc-panel .xfc-warnings div{padding:2px 0}#xfc-panel .xfc-journal{white-space:pre-line}'); } catch (e) { /* styling is best effort */ }
     var panel = makeEl('div');
     panel.id = 'xfc-panel';
     var head = makeEl('div');
@@ -1724,6 +2171,13 @@
       rows[pair[1]] = val;
       body.appendChild(row);
     });
+
+    // Warning box (AH-2288): stall, capture-health, unmatched and
+    // update warnings in plain words. Hidden when nothing is wrong.
+    var warningsEl = makeEl('div');
+    warningsEl.className = 'xfc-warnings';
+    warningsEl.style.display = 'none';
+    body.appendChild(warningsEl);
 
     // Visible controls (AH-2287): Pause, Auto-refresh and one interval
     // dropdown only. URL inputs live in the collapsed Settings section;
@@ -1864,9 +2318,16 @@
     var detailsEl = makeEl('div', PANEL_DETAILS_TEXT);
     detailsEl.className = 'xfc-note xfc-details';
     body.appendChild(detailsEl);
+    // Rotation journal (AH-2288): last 3 attempts with outcomes,
+    // behind the same "?" details toggle as the AH-2287 note.
+    var journalEl = makeEl('div', '-');
+    journalEl.className = 'xfc-note xfc-details xfc-journal';
+    journalEl.style.display = 'none';
+    body.appendChild(journalEl);
     helpBtn.addEventListener('click', function () {
       var open = detailsEl.style.display !== 'block';
       detailsEl.style.display = open ? 'block' : 'none';
+      journalEl.style.display = open ? 'block' : 'none';
       helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       helpBtn.textContent = open ? '×' : '?';
     });
@@ -1874,7 +2335,7 @@
     body.style.display = settings.collapsed ? 'none' : 'block';
     panel.appendChild(body);
     document.body.appendChild(panel);
-    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalSelect: intervalSelect, refreshLogEl: refreshLogEl, settingsWrap: settingsWrap, detailsEl: detailsEl };
+    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalSelect: intervalSelect, refreshLogEl: refreshLogEl, settingsWrap: settingsWrap, detailsEl: detailsEl, warningsEl: warningsEl, journalEl: journalEl };
     refreshAutoControls();
   }
 
@@ -1893,7 +2354,10 @@
     if (!panelEls) return;
     var q = currentQuery();
     var r = panelEls.rows;
-    if (r.version) r.version.textContent = formatVersionLabel(SCRIPT_VERSION);
+    if (r.version) {
+      r.version.textContent = formatVersionLabel(SCRIPT_VERSION);
+      r.version.title = describeUpdateWarning(SCRIPT_VERSION, state.latestVersion) || formatVersionLabel(SCRIPT_VERSION);
+    }
     r.query.textContent = q || '-';
     r.watched.textContent = queryIsWatched(q) ? 'yes' : 'not in list';
     r.captured.textContent = String(state.captured.length);
@@ -1938,6 +2402,26 @@
     if (r.queriesSource) { r.queriesSource.textContent = state.queriesSource || 'local default (not fetched yet)'; r.queriesSource.title = r.queriesSource.textContent; }
     if (r.queriesGenerated) r.queriesGenerated.textContent = state.queriesGeneratedAt ? fmtTime(state.queriesGeneratedAt) : '-';
     if (r.tickers) r.tickers.textContent = state.queriesTickerCount ? String(state.queriesTickerCount) : '-';
+    // Warnings box (AH-2288): plain-words stall / capture-health /
+    // unmatched / update lines, hidden when nothing is wrong.
+    if (panelEls.warningsEl) {
+      var warnings = buildPanelWarnings({
+        stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
+        captureWarning: captureHealthWarning(state.zeroCaptureStreak),
+        unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
+        updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion)
+      });
+      var warnEl = panelEls.warningsEl;
+      while (warnEl.firstChild) warnEl.removeChild(warnEl.firstChild);
+      for (var wi = 0; wi < warnings.length; wi++) warnEl.appendChild(makeEl('div', warnings[wi]));
+      warnEl.style.display = warnings.length ? 'block' : 'none';
+    }
+    // Rotation journal (AH-2288) behind the details toggle: last 3
+    // attempts, from -> to, outcome and time.
+    if (panelEls.journalEl) {
+      panelEls.journalEl.textContent = 'Rotation history (last 3):\n' +
+        formatRotationJournal(state.rotationJournal, (settings.queries || []).length);
+    }
     if (panelEls.refreshLogEl && state.lastRefreshLog) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
     if (panelEls.pauseBtn) panelEls.pauseBtn.textContent = settings.paused ? 'Resume' : 'Pause';
     refreshAutoControls();
@@ -1963,6 +2447,9 @@
     // (SPA URL rewrites settle by then) verify the landed chunk is the
     // expected one; re-navigate if it is not.
     schedulePostNavCheck(4000);
+    // Stall detection (AH-2288): record where this load landed; warn
+    // in the panel and attempt recovery when refreshes stop moving.
+    recordLandedOnLoad();
     state.domTimer = setInterval(scanDom, 10000);
     // Catch already-rendered tweets immediately, then watch for new
     // cells (observer callbacks are not timer-throttled when hidden).
@@ -1977,6 +2464,10 @@
     // Server queries (AH-2168): fetch on load, then every 15 minutes.
     fetchServerQueries();
     state.queriesTimer = setInterval(fetchServerQueries, QUERIES_FETCH_MS);
+    // Stale-version check (AH-2288): on load and hourly, tiny header
+    // fetch only, never blocking capture.
+    checkForUpdate();
+    state.versionTimer = setInterval(checkForUpdate, VERSION_CHECK_MS);
     // X is a single-page app: refresh the panel query when it navigates.
     try {
       var origPush = history.pushState;
@@ -1985,7 +2476,7 @@
       history.replaceState = function () { var r = origReplace.apply(this, arguments); updatePanel(); schedulePostNavCheck(2500); return r; };
       window.addEventListener('popstate', updatePanel);
     } catch (e) { /* navigation hooks are best effort */ }
-    log('ready. queries:', settings.queries.join(', '), '| queries source:', state.queriesSource || 'local default', '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length);
+    log('ready. version:', formatVersionLabel(SCRIPT_VERSION), '| queries:', settings.queries.join(', '), '| queries source:', state.queriesSource || 'local default', '| collector:', settings.collectorUrl, '| queued from last session:', state.queue.length, '| update:', describeUpdateWarning(SCRIPT_VERSION, state.latestVersion) || 'current');
   }
 
   installInterceptors();

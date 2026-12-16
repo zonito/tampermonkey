@@ -29,7 +29,10 @@ explicitly not in this script.
   note is one short line (`Read-only. Minimized tabs refresh
   best-effort.`) with the full explanation behind the `?` toggle.
   Long values (chunk match, query source) wrap in full in the wider
-  panel instead of truncating.
+  panel instead of truncating. Since v0.3.6 an amber warning box
+  (hidden when all is well) surfaces stall / capture-health /
+  unmatched / update warnings in plain words, and the rotation
+  journal (last 3 attempts with outcomes) sits behind `?`.
 - Auto-refresh (v0.2.0, default ON at 10 minutes): reloads the search
   page on a timestamp deadline so the feed keeps capturing while the
   window is minimized or in the background. Minimized running is
@@ -72,6 +75,20 @@ explicitly not in this script.
   (same target the refresh computes, fallback flagged) before it
   happens; and long values wrap in full instead of truncating. Every
   pre-existing row and all capture behaviour are unchanged.
+- Robustness guards (v0.3.6, AH-2288): the panel gains a warning box
+  (hidden until something is wrong) plus a rotation journal behind
+  the same `?` toggle. Rotation stall detection warns when 2
+  consecutive refreshes land on the same chunk (or stay unmatched)
+  and attempts recovery by navigating via the page window; an hourly
+  header-only check warns `Update available: vX.Y.Z` when the raw
+  script is newer than the running one; the journal keeps the last 3
+  rotation attempts (from, to, outcome, time) in GM storage; an
+  unmatched tab is explained in plain words with the next chunk; and
+  2 consecutive zero-capture refreshes with queries fetching fine
+  warn about a likely X layout change. Every AH-2287 row and all
+  capture behaviour (read-only, dedupe, queue+retry, cadence,
+  server-driven queries) are unchanged. See "Robustness guards"
+  below.
 
 ## What it never does
 
@@ -221,6 +238,48 @@ Behaviour:
   page matches no chunk, `chunk 1/1 (reload)` for single-chunk
   configs — using the same target computation as the refresh itself,
   with the target chunk text as the row tooltip.
+- Robustness guards (v0.3.6, AH-2288): four silent December misses
+  become visible panel warnings (amber box under the rows, hidden
+  when all is well; order: stall, capture health, unmatched, update).
+  - Stall detection: each load records the chunk it landed on
+    (persisted streaks). Two consecutive landings on the same chunk
+    warn `Rotation stuck on chunk 3/3, 2 refreshes on the same
+    chunk`; two consecutive unmatched landings warn `Tab unmatched
+    for 2 refreshes; next refresh moves to chunk 1/3`. On a stall the
+    script attempts recovery by navigating through the page window
+    (`unsafeWindow`) to the expected chunk (or the next rotation
+    target); typing/composer defer it, and exhausted
+    post-navigation retries log `rotation stall: still stuck`
+    instead of looping, leaving the warning up for the next
+    auto-refresh. A server regroup resets the streaks so renumbered
+    chunks are never misread as a stall. Single-chunk configs reload
+    in place by design and never stall-warn.
+  - Stale-version warning: on load and once an hour the script
+    fetches only the first bytes of the raw script (Range request,
+    first 4 KB parsed for `@version`, `@connect
+    raw.githubusercontent.com`) and compares with the running
+    version. Newer shows `Update available: vX.Y.Z (running
+    vA.B.C)` in the warning box and as the Version row tooltip; the
+    running version also appears in the console ready line. The
+    check is fire-and-forget and never blocks capture.
+  - Rotation journal: the last 3 attempts (from chunk, to chunk,
+    outcome `pending`/`landed`/`gave-up`/`stalled`/`unmatched`,
+    time, where) persist in GM storage next to the AH-2277 Last
+    rotation record and render behind the `?` details toggle as
+    `Rotation history (last 3):` lines — a stall pattern is visible
+    without DevTools.
+  - Unmatched explainer: when no chunk matches the page query, the
+    Chunk row reads `unmatched — next refresh moves to chunk n/N`,
+    the Server query row carries the full sentence (e.g. `Chunk 3
+    is now $CBRS OR $NVDA; this tab shows $NVDA only`), and the
+    warning box repeats it with the next move (`Next refresh moves
+    to chunk 1/3: ...`). No truncated labels; values wrap in full.
+  - Capture health: at each auto-refresh, a load session that
+    captured 0 tweets while the server queries fetch fine (fetched
+    and not stale) increments a persisted streak; at 2 the panel
+    warns `No captures in 2 refreshes, check X layout change` — the
+    15 Dec rename-outage pattern. Any capture resets the streak;
+    paused or stale-query sessions leave it untouched.
 - The AH-2166 deterministic pre-filter on the server reads this same
   ticker set; the collector fetch and the pre-filter share one source.
 
@@ -258,6 +317,21 @@ Manual test (Zonito, with Varuna running):
    is the single dropdown, Download JSON is a small link, the bottom
    shows only the one-line note until `?` is tapped, and long Chunk /
    Query source values wrap in full with no `...` clipping.
+7. Robustness evidence (v0.3.6, AH-2288): confirm the Version row
+   reads `v0.3.6` (the console ready line carries it too) and no
+   amber warning box shows while rotation cycles normally. Tap `?`:
+   Rotation history lists the last 3 attempts with outcomes
+   (`landed` expected). Open a query matching no chunk (e.g. a single
+   `$NVDA` search after a regroup to `$CBRS OR $NVDA`): the panel
+   explains `Chunk 3 is now $CBRS OR $NVDA; this tab shows $NVDA
+   only` plus `Next refresh moves to chunk 1/3: ...`, and the next
+   refresh lands on a configured chunk. If a newer script is
+   published while the tab stays open, within an hour the warning
+   box shows `Update available: vX.Y.Z`. A stuck rotation shows
+   `Rotation stuck on chunk n/N, 2 refreshes on the same chunk` and
+   attempts recovery on its own; two capture-less refreshes with
+   healthy queries show `No captures in 2 refreshes, check X layout
+   change`.
 
 ## Collector
 
@@ -271,7 +345,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [

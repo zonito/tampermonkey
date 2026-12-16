@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,9 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.5, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.5/);
-  assert.doesNotMatch(src, /@version\s+0\.3\.4/);
+test('header: search pages only, v0.3.6, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.6/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.5/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -226,7 +226,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.5');
+  assert.equal(payload.version, '0.3.6');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -686,18 +686,20 @@ test('AH-2274: rotation target advances from match, or from persisted chunk on u
 test('AH-2274: panel match state names matched chunk or unmatched query', () => {
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeChunkMatch('$BBBB or $AAAA', chunks, 2), {
-    matchedIndex: 0, isMatched: true, chunkLabel: '1/3', queryLabel: '$AAAA OR $BBBB'
+    matchedIndex: 0, isMatched: true, chunkLabel: '1/3', queryLabel: '$AAAA OR $BBBB', explainer: '', nextText: ''
   }, 'lowercase-or reordered page shows its matched chunk, not the persisted one');
   assert.deepEqual(P.describeChunkMatch('$CCCC', chunks, 0), {
-    matchedIndex: 1, isMatched: true, chunkLabel: '2/3', queryLabel: '$CCCC'
+    matchedIndex: 1, isMatched: true, chunkLabel: '2/3', queryLabel: '$CCCC', explainer: '', nextText: ''
   });
   const unmatched = P.describeChunkMatch('$AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF', chunks, 2);
   assert.equal(unmatched.matchedIndex, -1);
   assert.equal(unmatched.isMatched, false);
-  assert.equal(unmatched.chunkLabel, 'unmatched (rotates from 3/3)', 'stale query shows unmatched state with fallback base');
-  assert.equal(unmatched.queryLabel, 'unmatched: $AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF');
+  // AH-2288: plain-words explainer replaces the truncated label.
+  assert.equal(unmatched.chunkLabel, 'unmatched — next refresh moves to chunk 1/3', 'stale query shows unmatched state with next chunk');
+  assert.equal(unmatched.queryLabel, 'Chunk 3 is now $DDDD OR $EEEE; this tab shows $AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF only');
+  assert.equal(unmatched.nextText, 'Next refresh moves to chunk 1/3: $AAAA OR $BBBB');
   assert.deepEqual(P.describeChunkMatch('$AAAA', [], 0), {
-    matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-'
+    matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-', explainer: '', nextText: ''
   });
 });
 
@@ -706,7 +708,9 @@ test('AH-2274 wiring: fallback rotation and panel match state in the browser sec
   assert.match(src, /auto-refresh rotation fallback: page query matches no chunk/);
   assert.match(src, /auto-refresh rotation \(unmatched fallback\)/);
   assert.match(src, /describeChunkMatch\(q, settings\.queries \|\| \[\], persistedChunkIndex\(\)\)/);
-  assert.match(src, /unmatched \(rotates from /);
+  assert.match(src, /unmatched — /, 'unmatched chunk label present');
+  assert.match(src, /next refresh moves to chunk/, 'next-chunk wording present');
+  assert.match(src, /describeUnmatchedExplainer/);
   // doAutoReload no longer degrades to plain reload on -1 when >1 chunk:
   // the plain-reload tail is only reached when rotation is null (<=1 chunk).
   assert.match(src, /var rotation = nextRotationTarget/);
@@ -846,11 +850,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.5');
+  assert.equal(P.SCRIPT_VERSION, '0.3.6');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.5', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.5');
+  assert.equal(P.formatVersionLabel(), 'v0.3.6', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.6');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -915,4 +919,264 @@ test('AH-2287 wiring: collapsed settings, dropdown interval, link download, wrap
   // Version and next-rotation rows are wired into the panel update.
   assert.match(src, /formatVersionLabel\(SCRIPT_VERSION\)/);
   assert.match(src, /describeNextRotation\(q, settings\.queries/);
+});
+
+// --- Robustness guards (AH-2288, v0.3.6): synthetic fixtures only. ---
+
+test('AH-2288: stale-version parse/compare/warning from header bytes only', () => {
+  const header = '// ==UserScript==\n// @name X\n// @version      0.3.7\n// @description synthetic\n';
+  assert.equal(P.parseScriptVersion(header), '0.3.7');
+  assert.equal(P.parseScriptVersion('no version here'), null);
+  assert.equal(P.parseScriptVersion(null), null);
+  assert.equal(P.parseScriptVersion('x'.repeat(5000) + '@version 9.9.9'), null, 'only the first bytes are parsed');
+  assert.equal(P.compareVersions('0.3.7', '0.3.6'), 1);
+  assert.equal(P.compareVersions('0.3.6', '0.3.6'), 0);
+  assert.equal(P.compareVersions('0.3.10', '0.3.6'), 1, 'numeric parts, not string order');
+  assert.equal(P.compareVersions('1.0.0', '0.9.9'), 1);
+  assert.equal(P.compareVersions('0.3', '0.3.0'), 0, 'missing parts read as zero');
+  assert.equal(P.compareVersions('0.2.9', '0.3.6'), -1);
+  assert.equal(P.isNewerVersion('0.3.7', '0.3.6'), true);
+  assert.equal(P.isNewerVersion('0.3.6', '0.3.6'), false);
+  assert.equal(P.isNewerVersion(null, '0.3.6'), false);
+  assert.equal(P.describeUpdateWarning('0.3.6', '0.3.7'), 'Update available: v0.3.7 (running v0.3.6)');
+  assert.equal(P.describeUpdateWarning('0.3.6', '0.3.6'), '');
+  assert.equal(P.describeUpdateWarning('0.3.6', null), '');
+  assert.equal(P.SCRIPT_UPDATE_URL, 'https://raw.githubusercontent.com/zonito/tampermonkey/main/scripts/x-feed-collector.user.js');
+  assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
+  assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
+  assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
+  assert.equal(P.parseScriptVersion(src), '0.3.6');
+});
+
+test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
+  assert.equal(P.ROTATION_JOURNAL_MAX, 3);
+  const mk = (from, next, outcome, at) => P.buildRotationJournalEntry(
+    P.buildRotationAttempt({ fromIndex: from, nextIndex: next, targetUrl: 'https://x.com/search?q=%24AAAA', where: 'auto-refresh rotation', nowMs: at }), outcome);
+  assert.equal(P.buildRotationJournalEntry(null, 'landed'), null);
+  assert.equal(P.buildRotationJournalEntry({ nextIndex: -1 }, 'landed'), null);
+  assert.equal(mk(2, 0, 'bogus', 1765870000000).outcome, 'pending', 'unknown outcomes normalize to pending');
+  let j = [];
+  j = P.appendRotationJournal(j, mk(0, 1, 'landed', 1765870000000));
+  j = P.appendRotationJournal(j, mk(1, 2, 'landed', 1765873600000));
+  j = P.appendRotationJournal(j, mk(2, 0, 'pending', 1765877200000));
+  assert.equal(j.length, 3);
+  j = P.appendRotationJournal(j, mk(0, 1, 'gave-up', 1765880800000));
+  assert.equal(j.length, 3, 'journal is capped at the last 3');
+  assert.equal(j[0].fromIndex, 1, 'oldest entry dropped first');
+  assert.deepEqual(P.sanitizeRotationJournal([{ nextIndex: -1 }, null, 'junk']), []);
+  j = P.updateLatestRotationOutcome(j, 'landed');
+  assert.equal(j[j.length - 1].outcome, 'landed');
+  assert.equal(P.updateLatestRotationOutcome([], 'landed').length, 0);
+  const text = P.formatRotationJournal(j, 3);
+  assert.match(text, /2\/3 -> 3\/3 · landed/, 'from -> to with outcome leads each line');
+  assert.ok(text.includes('gave-up') === false, 'updated outcome replaces gave-up on the latest line');
+  assert.equal(P.formatRotationJournal([], 3), '-');
+  assert.equal(P.formatRotationJournal(j, 3).split('\n').length, 3);
+});
+
+test('AH-2288: stall detection — same chunk twice and unmatched twice both warn', () => {
+  // Normal rotation 1 -> 2 -> 3 -> 1 never stalls.
+  let s = null;
+  for (const landed of [0, 1, 2, 0]) {
+    const r = P.evaluateRotationOutcome(s, landed, 3, landed);
+    assert.equal(r.stalled, false, 'normal rotation landing ' + landed + ' is not a stall');
+    s = r;
+  }
+  // The 16 Dec miss: refreshes fire but every reload lands on chunk 3.
+  let a = P.evaluateRotationOutcome(null, 2, 3, 2);
+  assert.equal(a.stalled, false, 'first landing on chunk 3 only baselines');
+  assert.equal(a.consecutiveSame, 1);
+  let b = P.evaluateRotationOutcome(a, 2, 3, 2);
+  assert.equal(b.stalled, true, 'second consecutive landing on chunk 3 is a stall');
+  assert.equal(b.stallKind, 'same');
+  assert.equal(b.warning, 'Rotation stuck on chunk 3/3, 2 refreshes on the same chunk');
+  let c = P.evaluateRotationOutcome(b, 2, 3, 2);
+  assert.equal(c.consecutiveSame, 3, 'streak keeps counting while stuck');
+  assert.match(c.warning, /3 refreshes on the same chunk/);
+  // Recovery clears the streak when rotation moves again.
+  const moved = P.evaluateRotationOutcome(c, 0, 3, 0);
+  assert.equal(moved.stalled, false);
+  assert.equal(moved.consecutiveSame, 1);
+  // Unmatched across 2 refreshes stalls too, naming the next chunk.
+  let u1 = P.evaluateRotationOutcome(null, -1, 3, 2);
+  assert.equal(u1.stalled, false, 'first unmatched landing only baselines');
+  let u2 = P.evaluateRotationOutcome(u1, -1, 3, 2);
+  assert.equal(u2.stalled, true);
+  assert.equal(u2.stallKind, 'unmatched');
+  assert.equal(u2.warning, 'Tab unmatched for 2 refreshes; next refresh moves to chunk 1/3');
+  // A matched landing resets the unmatched streak.
+  assert.equal(P.evaluateRotationOutcome(u2, 1, 3, 1).consecutiveUnmatched, 0);
+  // Single-chunk configs reload in place by design: never a stall.
+  const single = P.evaluateRotationOutcome(P.evaluateRotationOutcome(null, 0, 1, 0), 0, 1, 0);
+  assert.equal(single.stalled, false);
+  assert.equal(single.warning, '');
+  assert.equal(P.describeStallWarning(null, 3, 0), '');
+  assert.equal(P.describeStallWarning({ lastLandedIndex: 2, consecutiveSame: 1, consecutiveUnmatched: 0 }, 3, 0), '');
+});
+
+test('AH-2288: stall recovery decision — navigate, defer, log-stuck, none', () => {
+  const stuckSame = { lastLandedIndex: 2, consecutiveSame: 2, consecutiveUnmatched: 0 };
+  // No pending expectation: recovery targets the next rotation chunk.
+  assert.deepEqual(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 2, expectedIndex: null, expectedRetries: 0,
+    chunkCount: 3, persistedIndex: 2, typing: false, composerOpen: false
+  }), { action: 'navigate', targetIndex: 0 });
+  // Pending expectation wins over the generic next chunk.
+  assert.deepEqual(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 2, expectedIndex: 1, expectedRetries: 1,
+    chunkCount: 3, persistedIndex: 2, typing: false, composerOpen: false
+  }), { action: 'navigate', targetIndex: 1 });
+  // Exhausted retries: log it, do not loop navigations.
+  assert.deepEqual(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 2, expectedIndex: 1, expectedRetries: 2,
+    chunkCount: 3, persistedIndex: 2, typing: false, composerOpen: false
+  }), { action: 'log-stuck', targetIndex: 1 });
+  // Typing or an open composer defers without consuming anything.
+  assert.equal(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 2, expectedIndex: 1, expectedRetries: 0,
+    chunkCount: 3, persistedIndex: 2, typing: true, composerOpen: false
+  }).action, 'defer');
+  assert.equal(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 2, expectedIndex: null, expectedRetries: 0,
+    chunkCount: 3, persistedIndex: 2, typing: false, composerOpen: true
+  }).action, 'defer');
+  // Not stalled: nothing to do. Single chunk: nothing to rotate to.
+  assert.equal(P.decideStallRecovery({
+    landed: { lastLandedIndex: 1, consecutiveSame: 1, consecutiveUnmatched: 0 },
+    matchedIndex: 1, expectedIndex: null, expectedRetries: 0,
+    chunkCount: 3, persistedIndex: 1, typing: false, composerOpen: false
+  }).action, 'none');
+  assert.equal(P.decideStallRecovery({
+    landed: stuckSame, matchedIndex: 0, expectedIndex: null, expectedRetries: 0,
+    chunkCount: 1, persistedIndex: 0, typing: false, composerOpen: false
+  }).action, 'none');
+});
+
+test('AH-2288: unmatched explainer names the regrouped chunk and the next move', () => {
+  // The 16:19 regroup miss: chunk 3 became $CBRS OR $NVDA, tab on $NVDA.
+  const chunks = ['$AAAA OR $BBBB', '$CCCC', '$CBRS OR $NVDA'];
+  const exp = P.describeUnmatchedExplainer('$NVDA', chunks, 2);
+  assert.equal(exp.isUnmatched, true);
+  assert.equal(exp.explainer, 'Chunk 3 is now $CBRS OR $NVDA; this tab shows $NVDA only');
+  assert.equal(exp.nextText, 'Next refresh moves to chunk 1/3: $AAAA OR $BBBB');
+  assert.equal(exp.warning, 'Chunk 3 is now $CBRS OR $NVDA; this tab shows $NVDA only · Next refresh moves to chunk 1/3: $AAAA OR $BBBB');
+  assert.equal(exp.fromIndex, 2);
+  assert.equal(exp.nextIndex, 0);
+  // Matched and empty configs explain nothing.
+  assert.equal(P.describeUnmatchedExplainer('$CBRS OR $NVDA', chunks, 0).isUnmatched, false);
+  assert.equal(P.describeUnmatchedExplainer('$CBRS OR $NVDA', chunks, 0).warning, '');
+  assert.equal(P.describeUnmatchedExplainer('$NVDA', [], 0).isUnmatched, false);
+  // Blank page query still reads plainly, with no overflow words.
+  const blank = P.describeUnmatchedExplainer('', chunks, 1);
+  assert.equal(blank.explainer, 'Chunk 2 is now $CCCC; this tab has no search query');
+  // Single chunk: next refresh reloads in place.
+  const single = P.describeUnmatchedExplainer('$ZZZZ', ['$AAAA'], 0);
+  assert.equal(single.nextText, 'Next refresh reloads this tab');
+  assert.equal(single.nextIndex, null);
+});
+
+test('AH-2288: capture health — zero captures twice with fine queries warns', () => {
+  // The 15 Dec outage pattern: queries fetch fine, nothing captured.
+  let r1 = P.evaluateCaptureHealth({ capturedThisLoad: 0, zeroStreak: 0, queriesOk: true, paused: false });
+  assert.deepEqual(r1, { zeroStreak: 1, warn: false, warning: '' });
+  let r2 = P.evaluateCaptureHealth({ capturedThisLoad: 0, zeroStreak: r1.zeroStreak, queriesOk: true, paused: false });
+  assert.equal(r2.zeroStreak, 2);
+  assert.equal(r2.warn, true);
+  assert.equal(r2.warning, 'No captures in 2 refreshes, check X layout change');
+  let r3 = P.evaluateCaptureHealth({ capturedThisLoad: 0, zeroStreak: r2.zeroStreak, queriesOk: true, paused: false });
+  assert.equal(r3.warning, 'No captures in 3 refreshes, check X layout change');
+  // A capture resets the streak immediately.
+  assert.deepEqual(
+    P.evaluateCaptureHealth({ capturedThisLoad: 5, zeroStreak: 3, queriesOk: true, paused: false }),
+    { zeroStreak: 0, warn: false, warning: '' });
+  // Stale/unfetched queries or a paused session prove nothing.
+  assert.equal(P.evaluateCaptureHealth({ capturedThisLoad: 0, zeroStreak: 1, queriesOk: false, paused: false }).zeroStreak, 1);
+  assert.equal(P.evaluateCaptureHealth({ capturedThisLoad: 0, zeroStreak: 1, queriesOk: true, paused: true }).zeroStreak, 1);
+  assert.equal(P.captureHealthWarning(0), '');
+  assert.equal(P.captureHealthWarning(1), '');
+  assert.equal(P.captureHealthWarning(2), 'No captures in 2 refreshes, check X layout change');
+});
+
+test('AH-2288: panel warnings assemble in fixed plain-words order', () => {
+  assert.deepEqual(P.buildPanelWarnings({}), []);
+  assert.deepEqual(P.buildPanelWarnings({
+    updateWarning: 'Update available: v0.4.0 (running v0.3.6)',
+    unmatchedWarning: 'Chunk 3 is now $CBRS OR $NVDA; this tab shows $NVDA only · Next refresh moves to chunk 1/3: $AAAA',
+    captureWarning: 'No captures in 2 refreshes, check X layout change',
+    stallWarning: 'Rotation stuck on chunk 3/3, 2 refreshes on the same chunk'
+  }), [
+    'Rotation stuck on chunk 3/3, 2 refreshes on the same chunk',
+    'No captures in 2 refreshes, check X layout change',
+    'Chunk 3 is now $CBRS OR $NVDA; this tab shows $NVDA only · Next refresh moves to chunk 1/3: $AAAA',
+    'Update available: v0.4.0 (running v0.3.6)'
+  ], 'stall, capture, unmatched, update — regardless of input key order');
+  assert.deepEqual(P.buildPanelWarnings({ stallWarning: '  ', updateWarning: '' }), [], 'blank warnings drop out');
+});
+
+test('AH-2288: synthetic stall drive — landings, recovery and warning text', () => {
+  // Drive the pure pieces exactly as a stalled tab would: chunk 3
+  // baselines, two refreshes land back on chunk 3, recovery targets
+  // chunk 1, and the panel warning names the stall.
+  const chunks = ['$AAAA', '$BBBB', '$NVDA'];
+  let landed = P.evaluateRotationOutcome(null, P.chunkIndexForQuery('$NVDA', chunks), 3, 2);
+  landed = P.evaluateRotationOutcome(landed, P.chunkIndexForQuery('$NVDA', chunks), 3, 2);
+  assert.equal(landed.stalled, true);
+  assert.equal(landed.warning, 'Rotation stuck on chunk 3/3, 2 refreshes on the same chunk');
+  const decision = P.decideStallRecovery({
+    landed: landed, matchedIndex: 2, expectedIndex: null, expectedRetries: 0,
+    chunkCount: 3, persistedIndex: 2, typing: false, composerOpen: false
+  });
+  assert.equal(decision.action, 'navigate');
+  assert.equal(chunks[decision.targetIndex], '$AAAA', 'recovery navigates to the next chunk in rotation');
+  const warnings = P.buildPanelWarnings({
+    stallWarning: P.describeStallWarning(landed, 3, 2),
+    unmatchedWarning: P.describeUnmatchedExplainer('$NVDA', chunks, 2).warning
+  });
+  assert.equal(warnings.length, 1, 'matched-but-stuck tab shows only the stall warning');
+  assert.match(warnings[0], /Rotation stuck on chunk 3\/3, 2 refreshes/);
+});
+
+test('AH-2288 wiring: hourly tiny version check, journal storage, stall + health state, panel boxes', () => {
+  assert.match(src, /@connect\s+raw\.githubusercontent\.com/);
+  assert.match(src, /function checkForUpdate\(\)/);
+  assert.match(src, /checkForUpdate\(\);/, 'version check runs on load');
+  assert.match(src, /setInterval\(checkForUpdate, VERSION_CHECK_MS\)/, 'version check repeats hourly');
+  assert.match(src, /'Range': 'bytes=0-'/, 'version fetch asks for header bytes only');
+  assert.match(src, /parseScriptVersion\(text\)/);
+  assert.match(src, /gmSet\('latestScriptVersion', latest\)/);
+  assert.match(src, /gmGet\('latestScriptVersion', ''\)/, 'latest version restored for instant panel state');
+  // Journal persisted with every attempt and closed out on landing.
+  assert.match(src, /gmSet\('rotationJournal', state\.rotationJournal\)/);
+  assert.match(src, /updateLatestRotationOutcome\(state\.rotationJournal, 'landed'\)/);
+  assert.match(src, /updateLatestRotationOutcome\(state\.rotationJournal, 'gave-up'\)/);
+  assert.match(src, /sanitizeRotationJournal\(gmGet\('rotationJournal', \[\]\)\)/, 'journal restored on load');
+  // Stall detection persists streaks, navigates for recovery, logs still-stuck.
+  assert.match(src, /function recordLandedOnLoad\(\)/);
+  assert.match(src, /recordLandedOnLoad\(\);/, 'landing recorded on load');
+  assert.match(src, /evaluateRotationOutcome\(state\.landedState, matched, chunks\.length, persisted\)/);
+  assert.match(src, /gmSet\('landedState', state\.landedState\)/);
+  assert.match(src, /navigateToQuery\(chunks\[decision\.targetIndex\], 'stall recovery'/);
+  assert.match(src, /rotation stall: still stuck/);
+  assert.match(src, /pageWindow\(\)\.location\.href = target/, 'recovery navigation goes through the page window');
+  // Regroup resets streaks so it is never misread as a stall.
+  assert.match(src, /Regrouped chunks renumber/, 'regroup comment present');
+  assert.match(src, /gmSet\('landedState', null\)/);
+  // Capture health evaluated at refresh, persisted across reloads.
+  assert.match(src, /evaluateCaptureHealth\(\{/);
+  assert.match(src, /gmSet\('zeroCaptureStreak', health\.zeroStreak\)/);
+  assert.match(src, /gmGet\('zeroCaptureStreak', 0\)/);
+  // Panel: warnings box + journal behind the existing details toggle.
+  assert.match(src, /warningsEl\.className = 'xfc-warnings'/);
+  assert.match(src, /\.xfc-warnings\{display:none/, 'warnings box starts hidden');
+  assert.match(src, /buildPanelWarnings\(\{/);
+  assert.match(src, /journalEl\.className = 'xfc-note xfc-details xfc-journal'/, 'journal lives behind the details toggle');
+  assert.match(src, /journalEl\.style\.display = open \? 'block' : 'none'/);
+  assert.match(src, /formatRotationJournal\(state\.rotationJournal/);
+  assert.match(src, /Rotation history \(last 3\):/);
+  // Running version visible in the ready line as well as the panel row.
+  assert.match(src, /log\('ready\. version:', formatVersionLabel\(SCRIPT_VERSION\)/);
+  // Every AH-2287 row survives the new panel boxes.
+  for (const key of ['version', 'query', 'serverQuery', 'chunk', 'watched', 'captured', 'sent', 'queued', 'lastRotation', 'nextRotation']) {
+    assert.ok(src.includes("'" + key + "'"), 'row key kept: ' + key);
+  }
 });
