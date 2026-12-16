@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.2
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
+// @version      0.3.3
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -30,7 +30,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.2';
+  var SCRIPT_VERSION = '0.3.3';
   // Varuna ingest sink (AH-2160 route, made the default in AH-2164).
   // @connect 127.0.0.1 above covers this host; the panel URL setting
   // still overrides for the standalone test collector on port 8765.
@@ -428,16 +428,20 @@
 
   // Pure query-watch check. A page query is watched when any $token from
   // a configured query appears in it. '$CBRS OR $NBIS' watches '$CBRS',
-  // '$NBIS' and '$CBRS OR $NBIS'. Case-insensitive, ignores '$'.
+  // '$NBIS' and '$CBRS OR $NBIS'. Case-insensitive, ignores '$', and
+  // goes through tickerSetFromQuery so lowercase-or / reordered /
+  // oddly-spaced page queries count the same as the configured chunk.
   function queryIsWatchedPure(q, queries) {
     var list = queries || [];
     if (!list.length) return true;
-    var page = String(q || '').toUpperCase().replace(/\$/g, '');
+    var page = tickerSetFromQuery(q);
+    if (!page.length) return false;
+    var pageSet = {};
+    for (var p = 0; p < page.length; p++) pageSet[page[p]] = true;
     for (var i = 0; i < list.length; i++) {
-      var tokens = String(list[i]).toUpperCase().replace(/\$/g, '').split(/\s+OR\s+/);
+      var tokens = tickerSetFromQuery(list[i]);
       for (var j = 0; j < tokens.length; j++) {
-        var tok = tokens[j].trim();
-        if (tok && page.indexOf(tok) !== -1) return true;
+        if (pageSet[tokens[j]]) return true;
       }
     }
     return false;
@@ -565,13 +569,56 @@
     return true;
   }
 
-  // Exact-match chunk index for a page query, or -1 when the page is not
-  // on one of the configured chunks.
+  // Ticker set of a search query string, as a sorted deduped array of
+  // uppercase cashtag names without '$' (AH-2274). X tokenizes searches
+  // into chips and rewrites the address bar (lowercase "or", spacing,
+  // order), so raw-string equality against a configured chunk silently
+  // stopped matching and pinned rotation on one chunk. Comparing the
+  // ticker SET is normalization-tolerant: case, OR/or case, missing or
+  // extra whitespace around $, and ticker order are all ignored, while
+  // a different ticker set (subset, superset, stale watchlist) is
+  // still a different set. $-prefixed tokens win when present; the
+  // bare fallback covers $-less chunk strings ("AAAA OR BBBB").
+  function tickerSetFromQuery(q) {
+    var s = String(q || '');
+    var seen = {};
+    var out = [];
+    var re = /\$([A-Za-z][A-Za-z0-9.]*)/g;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      var tick = m[1].toUpperCase();
+      if (!seen[tick]) { seen[tick] = true; out.push(tick); }
+    }
+    if (!out.length) {
+      var parts = s.split(/\bOR\b/i);
+      for (var i = 0; i < parts.length; i++) {
+        var tok = parts[i].replace(/^\s+|\s+$/g, '').replace(/^\$/, '').toUpperCase();
+        if (/^[A-Z][A-Z0-9.]*$/.test(tok) && !seen[tok]) { seen[tok] = true; out.push(tok); }
+      }
+    }
+    out.sort();
+    return out;
+  }
+
+  function tickerSetsEqual(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  // Normalization-tolerant chunk index for a page query (AH-2274):
+  // the page query's ticker set must equal exactly one configured
+  // chunk's ticker set. Returns -1 when no chunk matches — a subset,
+  // superset or stale different watchlist never fuzzy-matches.
   function chunkIndexForQuery(q, chunks) {
-    var page = String(q || '').trim();
+    var page = tickerSetFromQuery(q);
+    if (!page.length) return -1;
     var list = chunks || [];
     for (var i = 0; i < list.length; i++) {
-      if (String(list[i]).trim() === page) return i;
+      var cand = tickerSetFromQuery(list[i]);
+      if (cand.length && tickerSetsEqual(page, cand)) return i;
     }
     return -1;
   }
@@ -582,6 +629,52 @@
     var i = Number(currentIndex);
     if (!(i >= 0) || i >= n) return 0;
     return (i + 1) % n;
+  }
+
+  // Rotation target for one auto-refresh (AH-2274). Matched page:
+  // advance from the matched chunk. Unmatched page (-1): advance from
+  // the persisted chunkIndex instead of plain-reloading the same page,
+  // so one unmatched page (stale recent search, X-rewritten address
+  // bar) can never pin the tab. Returns null for single-chunk configs
+  // (nothing to rotate to). `fallback` marks the unmatched path.
+  function nextRotationTarget(matchedIndex, persistedIndex, count) {
+    var n = Number(count) || 0;
+    if (n <= 1) return null;
+    var fallback = !(matchedIndex >= 0 && matchedIndex < n);
+    var from = fallback ? Number(persistedIndex) : Number(matchedIndex);
+    if (!(from >= 0) || from >= n) from = 0;
+    from = Math.floor(from);
+    return { fromIndex: from, nextIndex: nextChunkIndex(from, n), fallback: fallback };
+  }
+
+  // Panel match state (AH-2274): matched chunk "n/N" plus the chunk
+  // text, or an explicit unmatched state naming the page query and
+  // the persisted chunk rotation will advance from — a stuck tab is
+  // visible instead of silently showing the persisted chunk.
+  function describeChunkMatch(q, chunks, persistedIndex) {
+    var list = chunks || [];
+    var idx = chunkIndexForQuery(q, list);
+    if (!list.length) {
+      return { matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-' };
+    }
+    if (idx >= 0) {
+      return {
+        matchedIndex: idx,
+        isMatched: true,
+        chunkLabel: (idx + 1) + '/' + list.length,
+        queryLabel: String(list[idx])
+      };
+    }
+    var from = Number(persistedIndex);
+    if (!(from >= 0) || from >= list.length) from = 0;
+    from = Math.floor(from);
+    var pageQuery = String(q || '').trim();
+    return {
+      matchedIndex: -1,
+      isMatched: false,
+      chunkLabel: 'unmatched (rotates from ' + (from + 1) + '/' + list.length + ')',
+      queryLabel: 'unmatched: ' + (pageQuery || '-')
+    };
   }
 
   function buildSearchUrl(query) {
@@ -733,11 +826,19 @@
   // then navigates to the next chunk in rotation; queued tweets and
   // deduped ids survive the navigation (queue persisted, seen restored).
 
+  // Persisted rotation position, validated against the chunk count.
+  // This is the fallback base when the page query matches no chunk:
+  // rotation advances from here instead of plain-reloading (AH-2274).
+  function persistedChunkIndex() {
+    var count = (settings.queries || []).length;
+    var saved = Math.floor(Number(state.chunkIndex) || 0);
+    return (count > 0 && saved >= 0 && saved < count) ? saved : 0;
+  }
+
   function currentChunkIndex() {
     var idx = chunkIndexForQuery(currentQuery(), settings.queries);
     if (idx >= 0) return idx;
-    var saved = Number(state.chunkIndex) || 0;
-    return (saved >= 0 && saved < (settings.queries || []).length) ? saved : 0;
+    return persistedChunkIndex();
   }
 
   function flushAllBeforeNavigate(roundsLeft) {
@@ -1160,18 +1261,30 @@
     // Chunk rotation (AH-2168): on a configured chunk page, the refresh
     // interval moves to the NEXT chunk in priority order instead of
     // reloading the same search. Single-chunk configs just reload.
+    // AH-2274: matching is ticker-set tolerant now, and when the page
+    // query still matches no chunk, rotation falls back to advancing
+    // from the persisted chunkIndex instead of silently plain-reloading
+    // the same page — one unmatched page can never pin the tab.
     var chunks = settings.queries || [];
-    var idx = chunkIndexForQuery(currentQuery(), chunks);
-    if (chunks.length > 1 && idx >= 0) {
-      var nextIdx = nextChunkIndex(idx, chunks.length);
+    var pageQuery = currentQuery();
+    var idx = chunkIndexForQuery(pageQuery, chunks);
+    var rotation = nextRotationTarget(idx, persistedChunkIndex(), chunks.length);
+    if (rotation) {
+      var nextIdx = rotation.nextIndex;
       state.reloadPending = true;
       state.chunkIndex = nextIdx;
       gmSet('chunkIndex', nextIdx);
       state.lastReloadAt = Date.now();
       gmSet('lastReloadAt', Date.now());
-      log('auto-refresh rotating chunk', idx + 1 + '/' + chunks.length, '->', nextIdx + 1 + '/' + chunks.length);
-      setRefreshLog('Rotating search chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
-      navigateToQuery(chunks[nextIdx], 'auto-refresh rotation');
+      if (rotation.fallback) {
+        log('auto-refresh rotation fallback: page query matches no chunk (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' -> ' + (nextIdx + 1) + '/' + chunks.length);
+        setRefreshLog('Page query unmatched (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' to chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
+        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation (unmatched fallback)');
+      } else {
+        log('auto-refresh rotating chunk', rotation.fromIndex + 1 + '/' + chunks.length, '->', nextIdx + 1 + '/' + chunks.length);
+        setRefreshLog('Rotating search chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
+        navigateToQuery(chunks[nextIdx], 'auto-refresh rotation');
+      }
       return;
     }
     state.reloadPending = true;
@@ -1444,13 +1557,13 @@
       r.nextRefresh.textContent = !settings.autoRefresh ? 'off' : (state.stopped ? 'stopped' : (state.nextReloadAt ? fmtTime(state.nextReloadAt) : '-'));
     }
     if (r.visibility) r.visibility.textContent = isHiddenDoc() ? 'hidden' : 'visible';
-    if (r.serverQuery) {
-      var chunksNow = settings.queries || [];
-      var cIdx = currentChunkIndex();
-      r.serverQuery.textContent = chunksNow[cIdx] || '-';
-    }
-    if (r.chunk) r.chunk.textContent = (settings.queries && settings.queries.length)
-      ? (currentChunkIndex() + 1) + '/' + settings.queries.length : '-';
+    // Match state (AH-2274): show the chunk this page actually matched,
+    // or "unmatched" with the page query plus the persisted chunk the
+    // next refresh will rotate from — never silently display the
+    // persisted chunk as if this page were on it.
+    var matchState = describeChunkMatch(q, settings.queries || [], persistedChunkIndex());
+    if (r.serverQuery) r.serverQuery.textContent = matchState.queryLabel;
+    if (r.chunk) r.chunk.textContent = matchState.chunkLabel;
     if (r.queriesFetched) {
       r.queriesFetched.textContent = state.queriesFetchedAtMs
         ? fmtTime(state.queriesFetchedAtMs) + (state.queriesStale ? ' · stale' : '')

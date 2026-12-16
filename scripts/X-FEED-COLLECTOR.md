@@ -39,6 +39,12 @@ explicitly not in this script.
   operation `SearchByRawQuery` (was `SearchTimeline`) matched by name
   plus a generic GraphQL parse net, and a link-centric DOM fallback
   for markup without testids. See "How capture works".
+- Rotation fix (v0.3.3, AH-2274): chunk matching compares ticker sets,
+  not raw strings — case, `OR`/`or` case, whitespace and ticker order
+  are ignored, so an X-rewritten lowercase-`or` address bar still
+  matches its chunk. On a page matching no chunk, the next refresh
+  rotates from the persisted chunk instead of plain-reloading in
+  place, and the panel shows `unmatched` instead of silently pinning.
 
 ## What it never does
 
@@ -133,6 +139,23 @@ Behaviour:
   priority order (highest priority first each cycle) instead of
   reloading the same search. Every owned ticker sits in exactly one
   chunk per cycle.
+- Chunk matching (v0.3.3, AH-2274): the page query is compared to a
+  chunk by ticker set, not raw string. Case of tickers and of the
+  `OR` separator, extra or missing whitespace, and ticker order are
+  all ignored, so a lowercase-`or` chip query the X frontend rewrites
+  into the address bar still matches its uppercase-`OR` chunk. A page
+  whose ticker set is not exactly one chunk (a subset, a superset, or
+  a stale watchlist from a recent search) still matches nothing — no
+  fuzzy matching. The panel `Chunk`/`Server query` rows show the
+  matched chunk `n/N`, or `unmatched` with the page query when no
+  chunk matches.
+- Unmatched rotation fallback (v0.3.3, AH-2274): when the page query
+  matches no chunk, the auto-refresh rotates from the persisted
+  chunk index (advancing to the next chunk) and logs
+  `auto-refresh rotation fallback: page query matches no chunk (...)`,
+  instead of plain-reloading the same page. One unmatched page can
+  therefore never pin the tab on one chunk. Single-chunk configs
+  still plain-reload.
 - The AH-2166 deterministic pre-filter on the server reads this same
   ticker set; the collector fetch and the pre-filter share one source.
 
@@ -150,6 +173,12 @@ Manual test (Zonito, with Varuna running):
    its own; Queued/Sent counts carry over with no tweet sent twice.
 4. Leave the tab through one refresh interval and confirm the search
    query rotates to the next chunk rather than reloading the same one.
+5. Open a stale recent-search query (lowercase `or`, ticker set that
+   is not one chunk) and confirm the panel shows `unmatched` with that
+   query, then that the next refresh rotates to a configured chunk
+   (panel log: `rotation fallback`) instead of reloading in place.
+   Then watch two full cycles `1 -> 2 -> 3 -> 1` with `Chunk`
+   showing the correct `n/N` each time.
 
 ## Collector
 
@@ -162,7 +191,7 @@ that saved value until it is changed in the panel. The script POSTs JSON:
 ```json
 {
   "source": "x-feed-collector",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "query": "$CBRS OR $NBIS",
   "capturedAtISO": "2026-12-14T19:55:00.000Z",
   "tweets": [

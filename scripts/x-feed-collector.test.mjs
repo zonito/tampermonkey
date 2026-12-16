@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, nextChunkIndex, buildSearchUrl, tickerCountOf, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.2, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.2/);
+test('header: search pages only, v0.3.3, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.3/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.2/);
   assert.match(src, /@match\s+https:\/\/x\.com\/search\*/);
   assert.match(src, /@match\s+https:\/\/twitter\.com\/search\*/);
   assert.doesNotMatch(src, /@match\s+https:\/\/x\.com\/(?!search)/);
@@ -225,7 +226,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.2');
+  assert.equal(payload.version, '0.3.3');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -613,6 +614,104 @@ test('server queries: rotation index, exact chunk match, search URL', () => {
   assert.equal(P.buildSearchUrl('$AAAA OR $BBBB'), 'https://x.com/search?q=%24AAAA%20OR%20%24BBBB&f=live');
 });
 
+test('AH-2274: ticker-set extraction normalizes case, $ and whitespace', () => {
+  assert.deepEqual(P.tickerSetFromQuery('$AAAA OR $BBBB'), ['AAAA', 'BBBB']);
+  assert.deepEqual(P.tickerSetFromQuery('$aaaa or $bbbb'), ['AAAA', 'BBBB'], 'lowercase tickers and lowercase or');
+  assert.deepEqual(P.tickerSetFromQuery('$BBBB OR $AAAA'), ['AAAA', 'BBBB'], 'order-free sorted set');
+  assert.deepEqual(P.tickerSetFromQuery('  $AAAA   OR\t$BBBB  '), ['AAAA', 'BBBB'], 'extra whitespace');
+  assert.deepEqual(P.tickerSetFromQuery('$AAAA OR$BBBB'), ['AAAA', 'BBBB'], 'missing whitespace after OR');
+  assert.deepEqual(P.tickerSetFromQuery('$AAAA or $AAAA OR $BBBB'), ['AAAA', 'BBBB'], 'duplicates collapse into the set');
+  assert.deepEqual(P.tickerSetFromQuery('AAAA OR BBBB'), ['AAAA', 'BBBB'], 'bare tickers without $');
+  assert.deepEqual(P.tickerSetFromQuery(''), []);
+  assert.deepEqual(P.tickerSetFromQuery(null), []);
+  assert.equal(P.tickerSetsEqual(['AAAA', 'BBBB'], ['AAAA', 'BBBB']), true);
+  assert.equal(P.tickerSetsEqual(['AAAA'], ['AAAA', 'BBBB']), false);
+});
+
+test('AH-2274: chunk matching is normalization-tolerant but never fuzzy', () => {
+  const chunks = ['$AAAA OR $BBBB OR $CCCC', '$DDDD', '$EEEE OR $FFFF'];
+  // Exact configured form.
+  assert.equal(P.chunkIndexForQuery('$AAAA OR $BBBB OR $CCCC', chunks), 0);
+  // Lowercase-or query as X surfaces chip-tokenized searches (the bug).
+  assert.equal(P.chunkIndexForQuery('$aaaa or $bbbb or $cccc', chunks), 0, 'lowercase or + lowercase tickers match uppercase-OR chunk');
+  assert.equal(P.chunkIndexForQuery('$EEEE or $FFFF', chunks), 2);
+  // Same tickers, different order.
+  assert.equal(P.chunkIndexForQuery('$CCCC OR $AAAA OR $BBBB', chunks), 0, 'reordered tickers match');
+  assert.equal(P.chunkIndexForQuery('$FFFF or $EEEE', chunks), 2);
+  // Extra / missing whitespace.
+  assert.equal(P.chunkIndexForQuery('  $AAAA   OR   $BBBB\tOR $CCCC  ', chunks), 0, 'extra whitespace matches');
+  assert.equal(P.chunkIndexForQuery('$AAAA OR$BBBB OR $CCCC', chunks), 0, 'missing whitespace around OR matches');
+  assert.equal(P.chunkIndexForQuery(' $dddd ', chunks), 1);
+  // Stale 6-ticker lowercase-or query (recent-search shape): its set is
+  // not exactly one chunk, so it must NOT match any chunk.
+  assert.equal(P.chunkIndexForQuery('$AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF', chunks), -1, 'stale 6-ticker query matches no chunk');
+  assert.equal(P.chunkIndexForQuery('$AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF or $GGGG', chunks), -1);
+  // Subsets and supersets never fuzzy-match a different watchlist.
+  assert.equal(P.chunkIndexForQuery('$AAAA OR $BBBB', chunks), -1, 'subset of chunk 1 does not match');
+  assert.equal(P.chunkIndexForQuery('$AAAA OR $BBBB OR $CCCC OR $DDDD', chunks), -1, 'superset across chunks does not match');
+  assert.equal(P.chunkIndexForQuery('$AAAA OR $ZZZZ', chunks), -1);
+  assert.equal(P.chunkIndexForQuery('', chunks), -1);
+  assert.equal(P.chunkIndexForQuery(null, chunks), -1);
+  assert.equal(P.chunkIndexForQuery('$AAAA', []), -1);
+  assert.equal(P.chunkIndexForQuery('$AAAA', null), -1);
+});
+
+test('AH-2274: rotation target advances from match, or from persisted chunk on unmatched', () => {
+  // Matched page advances from the matched chunk.
+  assert.deepEqual(P.nextRotationTarget(0, 2, 3), { fromIndex: 0, nextIndex: 1, fallback: false });
+  assert.deepEqual(P.nextRotationTarget(2, 0, 3), { fromIndex: 2, nextIndex: 0, fallback: false });
+  // Unmatched page (-1) advances from the persisted chunkIndex instead
+  // of plain-reloading in place — one unmatched page cannot pin the tab.
+  assert.deepEqual(P.nextRotationTarget(-1, 2, 3), { fromIndex: 2, nextIndex: 0, fallback: true }, 'persisted 3/3 rotates to 1/3');
+  assert.deepEqual(P.nextRotationTarget(-1, 0, 3), { fromIndex: 0, nextIndex: 1, fallback: true });
+  // Two unmatched cycles keep advancing (no pinning): persisted feeds next.
+  let persisted = 2;
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    const t = P.nextRotationTarget(-1, persisted, 3);
+    seen.push(t.nextIndex);
+    persisted = t.nextIndex;
+  }
+  assert.deepEqual(seen, [0, 1, 2], 'unmatched fallback cycles 3/3 -> 1/3 -> 2/3 -> 3/3');
+  // Bad persisted values normalize to chunk 1 as the rotation base.
+  assert.deepEqual(P.nextRotationTarget(-1, 99, 3), { fromIndex: 0, nextIndex: 1, fallback: true });
+  assert.deepEqual(P.nextRotationTarget(-1, NaN, 3), { fromIndex: 0, nextIndex: 1, fallback: true });
+  // Single-chunk and empty configs have nothing to rotate to.
+  assert.equal(P.nextRotationTarget(0, 0, 1), null);
+  assert.equal(P.nextRotationTarget(-1, 0, 1), null);
+  assert.equal(P.nextRotationTarget(-1, 0, 0), null);
+});
+
+test('AH-2274: panel match state names matched chunk or unmatched query', () => {
+  const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
+  assert.deepEqual(P.describeChunkMatch('$BBBB or $AAAA', chunks, 2), {
+    matchedIndex: 0, isMatched: true, chunkLabel: '1/3', queryLabel: '$AAAA OR $BBBB'
+  }, 'lowercase-or reordered page shows its matched chunk, not the persisted one');
+  assert.deepEqual(P.describeChunkMatch('$CCCC', chunks, 0), {
+    matchedIndex: 1, isMatched: true, chunkLabel: '2/3', queryLabel: '$CCCC'
+  });
+  const unmatched = P.describeChunkMatch('$AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF', chunks, 2);
+  assert.equal(unmatched.matchedIndex, -1);
+  assert.equal(unmatched.isMatched, false);
+  assert.equal(unmatched.chunkLabel, 'unmatched (rotates from 3/3)', 'stale query shows unmatched state with fallback base');
+  assert.equal(unmatched.queryLabel, 'unmatched: $AAAA or $BBBB or $CCCC or $DDDD or $EEEE or $FFFF');
+  assert.deepEqual(P.describeChunkMatch('$AAAA', [], 0), {
+    matchedIndex: -1, isMatched: false, chunkLabel: '-', queryLabel: '-'
+  });
+});
+
+test('AH-2274 wiring: fallback rotation and panel match state in the browser section', () => {
+  assert.match(src, /nextRotationTarget\(idx, persistedChunkIndex\(\), chunks\.length\)/);
+  assert.match(src, /auto-refresh rotation fallback: page query matches no chunk/);
+  assert.match(src, /auto-refresh rotation \(unmatched fallback\)/);
+  assert.match(src, /describeChunkMatch\(q, settings\.queries \|\| \[\], persistedChunkIndex\(\)\)/);
+  assert.match(src, /unmatched \(rotates from /);
+  // doAutoReload no longer degrades to plain reload on -1 when >1 chunk:
+  // the plain-reload tail is only reached when rotation is null (<=1 chunk).
+  assert.match(src, /var rotation = nextRotationTarget/);
+  assert.match(src, /if \(rotation\) \{/);
+});
+
 test('server queries: equality drives change detection', () => {
   assert.equal(P.queriesEqual(['$AAAA'], ['$AAAA']), true);
   assert.equal(P.queriesEqual(['$AAAA'], ['$BBBB']), false);
@@ -632,5 +731,6 @@ test('server queries wiring: fetch on load + interval, fallback never clears, pa
   assert.match(src, /'Tickers', 'tickers'/);
   assert.match(src, /flushAllBeforeNavigate/);
   assert.match(src, /buildSearchUrl\(query\)/);
-  assert.match(src, /nextChunkIndex\(idx, chunks\.length\)/);
+  assert.match(src, /nextRotationTarget\(idx, persistedChunkIndex\(\), chunks\.length\)/);
+  assert.match(src, /nextChunkIndex\(from, n\)/);
 });
