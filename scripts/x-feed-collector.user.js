@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.9
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only).
+// @version      0.3.10
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -31,7 +31,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.9';
+  var SCRIPT_VERSION = '0.3.10';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -472,6 +472,16 @@
   var REFRESH_TICK_MS = 15 * 1000;
   var SKIP_RETRY_MS = 30 * 1000;
   var SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  // Timer-stall instrumentation (AH-2317, v0.3.10): overnight on
+  // 17 Dec the 15s tick went quiet 00:25 -> 07:58 while hidden and
+  // only the load-time stall detector forced a recovery. A frozen
+  // or discarded tab runs no ticks at all, so the tick path must
+  // leave persisted evidence: last tick time, tick gaps, gate
+  // decisions, and a panel warning when no timer refresh has run
+  // for over 30 minutes while the tab is visible.
+  var TIMER_STALL_WARN_MS = 30 * 60 * 1000;
+  var TICK_GAP_WARN_MS = 2 * 60 * 1000;
+  var TIMER_DIAG_MAX = 30;
 
   function normalizeRefreshIntervalMin(v) {
     var n = Number(v);
@@ -522,6 +532,115 @@
     if (nowMs - hiddenSinceMs < SIX_HOURS_MS) return false;
     if (lastCaptureMs && (nowMs - lastCaptureMs) < SIX_HOURS_MS) return false;
     return true;
+  }
+
+  // ---- Timer-stall instrumentation (AH-2317, v0.3.10) ----
+  // Plain-words elapsed time for panel/log lines: "42s", "45m",
+  // "7h 33m". Invalid or negative ages read as "0s".
+  function formatElapsedHuman(ms) {
+    var n = Math.floor(Number(ms));
+    if (!(n > 0)) return '0s';
+    if (n < 60000) return Math.floor(n / 1000) + 's';
+    var minsTotal = Math.floor(n / 60000);
+    if (minsTotal < 60) return minsTotal + 'm';
+    return Math.floor(minsTotal / 60) + 'h ' + (minsTotal % 60) + 'm';
+  }
+
+  // True when the last timer-driven refresh is older than the
+  // threshold (default TIMER_STALL_WARN_MS). A missing stamp is
+  // never "overdue": a fresh install has nothing to be stale yet.
+  function isRefreshOverdue(nowMs, lastReloadAtMs, thresholdMs) {
+    var last = Number(lastReloadAtMs);
+    var now = Number(nowMs);
+    if (!(last > 0) || !(now > 0)) return false;
+    var th = (typeof thresholdMs === 'number' && thresholdMs >= 0) ? thresholdMs : TIMER_STALL_WARN_MS;
+    return (now - last) > th;
+  }
+
+  // Panel warning (AH-2317): no timer refresh for over 30 minutes
+  // while the tab is visible means the tick path itself is broken
+  // (stuck gate, dead deadline, stopped flag) — visible tabs are
+  // not throttled, so silence here is a bug, not Chrome. Hidden
+  // tabs stay quiet: a frozen hidden tab cannot run ticks and the
+  // tick-gap diagnostics carry that evidence instead.
+  function describeTimerStallWarning(input) {
+    var o = input || {};
+    if (!o.autoRefreshOn || o.stopped || !o.visible) return '';
+    var last = Number(o.lastReloadAtMs);
+    var now = Number(o.nowMs);
+    if (!(last > 0) || !(now > 0)) return '';
+    var age = now - last;
+    if (age <= TIMER_STALL_WARN_MS) return '';
+    return 'Auto-refresh stalled: no timer refresh for ' + formatElapsedHuman(age) +
+      ' while this tab is visible (last timer refresh ' + formatElapsedHuman(age) + ' ago)';
+  }
+
+  // Tick-gap evidence line (AH-2317): two consecutive ticks further
+  // apart than TICK_GAP_WARN_MS mean the browser did not run the
+  // 15s tick on schedule (intensive throttling wakes hidden tabs
+  // about once a minute; a frozen or discarded tab runs nothing
+  // until it is shown again). Returns '' for normal cadence.
+  function describeTickGap(prevTickMs, nowMs, isHidden) {
+    var prev = Number(prevTickMs);
+    var now = Number(nowMs);
+    if (!(prev > 0) || !(now > prev)) return '';
+    var gap = now - prev;
+    if (gap <= TICK_GAP_WARN_MS) return '';
+    var where = isHidden
+      ? ' (tab hidden; Chrome froze, discarded or heavily throttled timers)'
+      : ' (tab visible; ticks went missing)';
+    return 'auto-refresh tick gap ' + formatElapsedHuman(gap) + where;
+  }
+
+  // Deadline after a visibility change (AH-2317). Becoming visible
+  // with an already-overdue deadline fires on the next tick
+  // (catch-up) instead of postponing a full interval; a deadline
+  // still in the future is kept when it is sooner than the fresh
+  // visible cadence. Hidden transitions keep the hidden cadence.
+  function nextReloadAfterVisibility(nowMs, prevNextReloadAtMs, intervalMin, isHidden, rand) {
+    var now = Number(nowMs);
+    if (!isHidden && prevNextReloadAtMs !== null && prevNextReloadAtMs !== undefined) {
+      var prev = Number(prevNextReloadAtMs);
+      if (prev > 0 && prev <= now) return now;
+      var freshVisible = computeNextReloadAt(now, intervalMin, false, rand);
+      return (prev > now) ? Math.min(prev, freshVisible) : freshVisible;
+    }
+    return computeNextReloadAt(now, intervalMin, !!isHidden, rand);
+  }
+
+  // Persisted timer diagnostics (AH-2317): a small ring of tick /
+  // gate / catch-up events in GM storage, so overnight evidence
+  // survives the reloads that wipe the console log. Entries are
+  // {atMs, event, detail}; anything malformed is dropped.
+  function sanitizeTimerDiagLog(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || typeof e !== 'object') continue;
+      var at = Number(e.atMs);
+      var ev = String(e.event || '');
+      if (!(at > 0) || !ev) continue;
+      out.push({ atMs: at, event: ev, detail: String(e.detail || '') });
+    }
+    return out.length > TIMER_DIAG_MAX ? out.slice(out.length - TIMER_DIAG_MAX) : out;
+  }
+
+  // Append one diagnostics event. Consecutive duplicates (a gate
+  // stuck on "typing" re-deciding every 30s) collapse into the
+  // existing entry so one stuck gate cannot flood the ring and
+  // push out the tick-gap evidence.
+  function appendTimerDiagLog(list, atMs, event, detail, max) {
+    var out = sanitizeTimerDiagLog(list);
+    var at = Number(atMs);
+    var ev = String(event || '');
+    var det = String(detail || '');
+    if (!(at > 0) || !ev) return out;
+    var last = out[out.length - 1];
+    if (last && last.event === ev && last.detail === det) return out;
+    out.push({ atMs: at, event: ev, detail: det });
+    var cap = (Math.floor(Number(max)) > 0) ? Math.floor(Number(max)) : TIMER_DIAG_MAX;
+    return out.length > cap ? out.slice(out.length - cap) : out;
   }
 
   // ---- Server-driven search queries (AH-2168) ----
@@ -1132,7 +1251,7 @@
   function buildPanelWarnings(input) {
     var o = input || {};
     var out = [];
-    var keys = ['stallWarning', 'captureWarning', 'backfillWarning', 'unmatchedWarning', 'updateWarning'];
+    var keys = ['stallWarning', 'captureWarning', 'backfillWarning', 'unmatchedWarning', 'updateWarning', 'timerStallWarning'];
     for (var i = 0; i < keys.length; i++) {
       var v = o[keys[i]];
       if (typeof v === 'string' && v.trim()) out.push(v);
@@ -1579,6 +1698,8 @@
     refreshTimer: null,
     nextReloadAt: null,
     lastReloadAt: null,
+    lastTickAtMs: null,
+    timerDiagLog: [],
     hiddenSinceAt: null,
     stopped: false,
     reloadPending: false,
@@ -1702,6 +1823,8 @@
   // shows the previous reload after the page comes back.
   try {
     state.lastReloadAt = gmGet('lastReloadAt', null);
+    state.lastTickAtMs = gmGet('lastTickAtMs', null);
+    state.timerDiagLog = sanitizeTimerDiagLog(gmGet('timerDiagLog', []));
     state.lastCaptureAtMs = gmGet('lastCaptureAtMs', null);
     var savedHiddenSince = gmGet('hiddenSinceAt', null);
     if (document.visibilityState === 'hidden' && savedHiddenSince) {
@@ -2803,6 +2926,17 @@
     } catch (e) { return false; }
   }
 
+  // Persist one timer-diagnostics event (AH-2317) and mirror it to
+  // the console. GM storage is what survives the reloads that wipe
+  // the console, so overnight tick evidence stays readable in the
+  // panel export after the fact.
+  function recordTimerDiag(event, detail) {
+    var atMs = Date.now();
+    state.timerDiagLog = appendTimerDiagLog(state.timerDiagLog, atMs, event, detail);
+    gmSet('timerDiagLog', state.timerDiagLog);
+    log('timer diag:', event, detail || '');
+  }
+
   function setRefreshLog(msg) {
     state.lastRefreshLog = (msg || '') + ' · ' + fmtTime(new Date());
     if (panelEls && panelEls.refreshLogEl) panelEls.refreshLogEl.textContent = state.lastRefreshLog;
@@ -2871,6 +3005,7 @@
       gmSet('chunkIndex', nextIdx);
       state.lastReloadAt = Date.now();
       gmSet('lastReloadAt', Date.now());
+      recordTimerDiag('reload', 'auto-refresh rotation (' + where + ')');
       if (rotation.fallback) {
         log('auto-refresh rotation fallback: page query matches no chunk (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' -> ' + (nextIdx + 1) + '/' + chunks.length);
         setRefreshLog('Page query unmatched (' + pageQuery + '); rotating from persisted chunk ' + (rotation.fromIndex + 1) + '/' + chunks.length + ' to chunk ' + (nextIdx + 1) + '/' + chunks.length + ' (' + where + ')');
@@ -2887,6 +3022,7 @@
     var now = Date.now();
     state.lastReloadAt = now;
     gmSet('lastReloadAt', now);
+    recordTimerDiag('reload', 'auto-refresh reload (' + where + ')');
     log('auto-refresh reload (' + where + '), queued:', state.queue.length);
     setRefreshLog('Reloading (' + where + '); queue kept if collector is unreachable');
     persistQueue();
@@ -2900,6 +3036,17 @@
   }
 
   function checkAutoRefresh() {
+    // Tick stamp (AH-2317): persist every tick so a later load can
+    // prove whether ticks ran at all, and log long gaps (frozen /
+    // discarded / throttled tab) as persisted diagnostics.
+    var tickNow = Date.now();
+    var tickGapMsg = describeTickGap(state.lastTickAtMs, tickNow, isHiddenDoc());
+    state.lastTickAtMs = tickNow;
+    gmSet('lastTickAtMs', tickNow);
+    if (tickGapMsg) {
+      recordTimerDiag('tick-gap', tickGapMsg);
+      setRefreshLog(tickGapMsg);
+    }
     // Per-chunk backfill state dirtied by captures persists on this
     // tick (and at backfill finish / before navigation / unload).
     persistChunkVisitStateIfDirty();
@@ -2937,6 +3084,7 @@
       if (!state.stopped) {
         state.stopped = true;
         gmSet('autoRefreshStopped', true);
+        recordTimerDiag('stopped', 'auto-refresh stopped after 6h hidden; timer path off until tab visible');
         log('auto-refresh stopped after 6h hidden, reopen the tab to resume');
         setRefreshLog('auto-refresh stopped after 6h hidden, reopen the tab to resume');
       }
@@ -2953,6 +3101,7 @@
     });
     if (!gate.allow) {
       state.nextReloadAt = now + SKIP_RETRY_MS;
+      recordTimerDiag('gate-skip', gate.reason);
       log('auto-refresh skipped:', gate.reason);
       setRefreshLog('Refresh skipped: ' + gate.reason);
       updatePanel();
@@ -2981,7 +3130,14 @@
       restartBackfillOnVisible();
     }
     if (settings.autoRefresh) {
-      state.nextReloadAt = computeNextReloadAt(now, settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+      var prevNextReloadAt = state.nextReloadAt;
+      state.nextReloadAt = nextReloadAfterVisibility(now, prevNextReloadAt, settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+      // Catch-up (AH-2317): an overdue refresh fires on the next
+      // tick instead of waiting out a fresh interval after thaw.
+      if (!isHiddenDoc() && state.nextReloadAt === now && prevNextReloadAt && prevNextReloadAt <= now) {
+        recordTimerDiag('catch-up', 'refresh overdue on visible; firing next tick');
+        log('auto-refresh catch-up: refresh was overdue; firing on next tick');
+      }
     }
     updatePanel();
   }
@@ -3118,7 +3274,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog } };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -3285,7 +3441,14 @@
         captureWarning: captureHealthWarning(state.zeroCaptureStreak),
         backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
         unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
-        updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion)
+        updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion),
+        timerStallWarning: describeTimerStallWarning({
+          nowMs: Date.now(),
+          lastReloadAtMs: state.lastReloadAt,
+          visible: !isHiddenDoc(),
+          autoRefreshOn: !!settings.autoRefresh,
+          stopped: !!state.stopped
+        })
       });
       var warnEl = panelEls.warningsEl;
       while (warnEl.firstChild) warnEl.removeChild(warnEl.firstChild);
@@ -3310,7 +3473,19 @@
       state.hiddenSinceAt = Date.now();
       gmSet('hiddenSinceAt', state.hiddenSinceAt);
     }
-    state.nextReloadAt = computeNextReloadAt(Date.now(), settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+    var initNow = Date.now();
+    state.lastTickAtMs = initNow;
+    gmSet('lastTickAtMs', initNow);
+    // Catch-up on load (AH-2317): if no timer refresh has run for
+    // over 30 minutes (frozen/discarded tab reloading, stall
+    // recovery landing), fire on the first tick instead of arming
+    // a fresh full interval and going quiet again.
+    if (settings.autoRefresh && isRefreshOverdue(initNow, state.lastReloadAt, TIMER_STALL_WARN_MS)) {
+      state.nextReloadAt = initNow;
+      recordTimerDiag('catch-up', 'refresh overdue on load (last timer refresh ' + formatElapsedHuman(initNow - Number(state.lastReloadAt)) + ' ago); firing next tick');
+    } else {
+      state.nextReloadAt = computeNextReloadAt(initNow, settings.refreshIntervalMin, isHiddenDoc(), Math.random);
+    }
     state.refreshTimer = setInterval(checkAutoRefresh, REFRESH_TICK_MS);
     document.addEventListener('visibilitychange', onVisibilityChange);
     if (!state.lastRefreshLog) {

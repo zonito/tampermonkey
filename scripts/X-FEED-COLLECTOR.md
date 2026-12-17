@@ -129,6 +129,17 @@ explicitly not in this script.
   chunk (and keys the same per-chunk backfill state). The suffixed
   query is also the batch query sent to ingest, consistently for every
   capture from v0.3.9 on.
+- Timer-stall instrumentation (v0.3.10, AH-2317): after the
+  17 Dec overnight stall (last timer refresh 00:25, recovery only
+  via the load-time stall detector at 07:58), every 15s auto-refresh
+  tick persists its time, and long tick gaps, gate skips, the
+  6h-hidden stop and catch-ups are kept in a persisted diagnostics
+  ring exported in Download JSON (`timerDiagnostics`), so evidence
+  survives reloads. The panel warns when no timer refresh has run
+  for over 30 minutes while the tab is visible, and becoming
+  visible (or loading) with an overdue refresh fires on the next
+  tick. A frozen/discarded hidden tab still cannot tick — the
+  tick-gap entry plus the catch-up on thaw are the visible trail.
 
 ## What it never does
 

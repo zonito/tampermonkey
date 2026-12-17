@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.9, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.9/);
+test('header: search pages only, v0.3.10, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.10/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.9(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.7(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.6/);
   assert.doesNotMatch(src, /@version\s+0\.3\.5/);
@@ -228,7 +229,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.9');
+  assert.equal(payload.version, '0.3.10');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -880,11 +881,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.9');
+  assert.equal(P.SCRIPT_VERSION, '0.3.10');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.9', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.9');
+  assert.equal(P.formatVersionLabel(), 'v0.3.10', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.10');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -975,7 +976,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.9');
+  assert.equal(P.parseScriptVersion(src), '0.3.10');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1618,4 +1619,131 @@ test('AH-2289 wiring: snapshot seeding, scroll steps reuse capture paths, gates,
   assert.match(src, /backfillWarning: backfillHealthWarning\(state\.backfillZeroStreak\)/);
   assert.match(src, /log\('backfill done: chunk', bf\.chunkKey/);
   assert.match(src, /log\('backfill start: chunk', bf\.chunkKey/);
+});
+
+// --- Timer-stall instrumentation (AH-2317, v0.3.10): synthetic only. ---
+// The 17 Dec overnight stall: last timer refresh 00:25, stall
+// recovery (a load, not a timer) at 07:58. These tests pin the
+// pure pieces of the fix: tick gaps prove whether ticks ran while
+// hidden, overdue refreshes catch up instead of waiting out a
+// fresh interval, and a visible tab with no timer refresh for
+// over 30 minutes warns in the panel.
+
+test('AH-2317: formatElapsedHuman renders seconds, minutes and hours', () => {
+  assert.equal(P.formatElapsedHuman(0), '0s');
+  assert.equal(P.formatElapsedHuman(-5000), '0s');
+  assert.equal(P.formatElapsedHuman(NaN), '0s');
+  assert.equal(P.formatElapsedHuman(42000), '42s');
+  assert.equal(P.formatElapsedHuman(45 * 60000), '45m');
+  assert.equal(P.formatElapsedHuman((7 * 60 + 33) * 60000), '7h 33m');
+  assert.equal(P.formatElapsedHuman(60 * 60000), '1h 0m');
+});
+
+test('AH-2317: tick gap — normal and intensively-throttled cadence stay quiet, a frozen night logs', () => {
+  assert.equal(P.TICK_GAP_WARN_MS, 2 * 60 * 1000);
+  const t0 = 2000000000000;
+  assert.equal(P.describeTickGap(t0, t0 + 15000, true), '', 'on-schedule 15s tick');
+  assert.equal(P.describeTickGap(t0, t0 + 60000, true), '', 'Chrome intensive throttling (~1/min hidden) is not a gap');
+  assert.equal(P.describeTickGap(null, t0, true), '', 'first tick has no predecessor');
+  assert.equal(P.describeTickGap(t0, t0, true), '', 'same-instant re-entry is not a gap');
+  const frozen = P.describeTickGap(t0, t0 + (7 * 60 + 33) * 60000, true);
+  assert.match(frozen, /tick gap 7h 33m/, 'overnight freeze names the gap');
+  assert.match(frozen, /hidden/, 'hidden freeze says Chrome froze/throttled timers');
+  const missing = P.describeTickGap(t0, t0 + 45 * 60000, false);
+  assert.match(missing, /tick gap 45m/);
+  assert.match(missing, /visible/, 'visible-tab tick loss is called out as missing ticks');
+});
+
+test('AH-2317: overdue — only a real last-refresh stamp older than the threshold counts', () => {
+  assert.equal(P.TIMER_STALL_WARN_MS, 30 * 60 * 1000);
+  const t0 = 2000000000000;
+  assert.equal(P.isRefreshOverdue(t0 + 31 * 60000, t0), true, '31m since last timer refresh');
+  assert.equal(P.isRefreshOverdue(t0 + 30 * 60000, t0), false, 'exactly 30m is not over 30 minutes');
+  assert.equal(P.isRefreshOverdue(t0 + 29 * 60000, t0), false);
+  assert.equal(P.isRefreshOverdue(t0 + 999 * 60000, null), false, 'no stamp yet (fresh install) is never overdue');
+  assert.equal(P.isRefreshOverdue(t0 + 999 * 60000, 0), false);
+  assert.equal(P.isRefreshOverdue(t0 + 11 * 60000, t0, 10 * 60000), true, 'explicit threshold honoured');
+});
+
+test('AH-2317: visible-tab stall warning — over 30m with no timer refresh warns, hidden stays quiet', () => {
+  const t0 = 2000000000000;
+  const stalled = { nowMs: t0 + (7 * 60 + 33) * 60000, lastReloadAtMs: t0, visible: true, autoRefreshOn: true, stopped: false };
+  const warn = P.describeTimerStallWarning(stalled);
+  assert.match(warn, /Auto-refresh stalled: no timer refresh for 7h 33m while this tab is visible/);
+  assert.equal(P.describeTimerStallWarning({ ...stalled, visible: false }), '', 'hidden tab: a frozen tab cannot tick; tick-gap diagnostics carry the evidence');
+  assert.equal(P.describeTimerStallWarning({ ...stalled, autoRefreshOn: false }), '', 'auto-refresh off never warns');
+  assert.equal(P.describeTimerStallWarning({ ...stalled, stopped: true }), '', '6h-hidden stopped state has its own panel label');
+  assert.equal(P.describeTimerStallWarning({ ...stalled, nowMs: t0 + 29 * 60000 }), '', 'inside the 30m grace window');
+  assert.equal(P.describeTimerStallWarning({ ...stalled, lastReloadAtMs: null }), '', 'no stamp yet');
+  assert.equal(P.describeTimerStallWarning(null), '');
+  // Joins the AH-2288 warnings box last, after the existing warnings.
+  assert.deepEqual(P.buildPanelWarnings({
+    stallWarning: 'Rotation stuck on chunk 3/3, 2 refreshes on the same chunk',
+    timerStallWarning: warn
+  }), ['Rotation stuck on chunk 3/3, 2 refreshes on the same chunk', warn]);
+});
+
+test('AH-2317: visibility catch-up — overdue fires next tick, sooner future deadline kept, hidden cadence unchanged', () => {
+  const t0 = 2000000000000;
+  const rand = () => 0.5;
+  assert.equal(P.nextReloadAfterVisibility(t0, t0 - 60000, 15, false, rand), t0, 'overdue on visible: fire now (next tick), do not wait a fresh 5m');
+  assert.equal(P.nextReloadAfterVisibility(t0, t0 + 60000, 15, false, rand), t0 + 60000, 'deadline 1m away beats the fresh visible 5m');
+  assert.equal(P.nextReloadAfterVisibility(t0, t0 + 20 * 60000, 15, false, rand), t0 + P.VISIBLE_REFRESH_MS, 'far hidden deadline pulls in to the visible cadence');
+  assert.equal(P.nextReloadAfterVisibility(t0, null, 15, false, rand), t0 + P.VISIBLE_REFRESH_MS, 'no prior deadline arms the visible cadence');
+  assert.equal(P.nextReloadAfterVisibility(t0, t0 - 60000, 15, true, rand), t0 + 15 * 60000, 'hidden: overdue hidden deadline keeps hidden cadence with zero jitter');
+  assert.equal(P.nextReloadAfterVisibility(t0, t0 + 60000, 15, true, rand), t0 + 15 * 60000, 'hidden: fresh hidden cadence regardless of prior deadline');
+});
+
+test('AH-2317: diagnostics ring — sanitizes, caps at 30, collapses consecutive gate repeats', () => {
+  assert.equal(P.TIMER_DIAG_MAX, 30);
+  assert.deepEqual(P.sanitizeTimerDiagLog('nope'), []);
+  assert.deepEqual(P.sanitizeTimerDiagLog([null, { atMs: 'x', event: 'e' }, { atMs: 5, event: '' }, { atMs: 6, event: 'ok', detail: 7 }]),
+    [{ atMs: 6, event: 'ok', detail: '7' }], 'malformed entries drop, detail coerces to string');
+  let log = P.appendTimerDiagLog([], 1000, 'tick-gap', 'gap 7h');
+  log = P.appendTimerDiagLog(log, 2000, 'gate-skip', 'typing');
+  log = P.appendTimerDiagLog(log, 3000, 'gate-skip', 'typing');
+  log = P.appendTimerDiagLog(log, 4000, 'gate-skip', 'typing');
+  assert.deepEqual(log, [
+    { atMs: 1000, event: 'tick-gap', detail: 'gap 7h' },
+    { atMs: 2000, event: 'gate-skip', detail: 'typing' }
+  ], 'a gate stuck on typing re-deciding every 30s collapses to one entry');
+  log = P.appendTimerDiagLog(log, 5000, 'reload', 'rotation');
+  assert.equal(log.length, 3, 'a different event appends normally');
+  let big = [];
+  for (let i = 0; i < 40; i++) big = P.appendTimerDiagLog(big, 10000 + i, 'e' + i, 'd' + i);
+  assert.equal(big.length, 30, 'ring caps at TIMER_DIAG_MAX');
+  assert.equal(big[0].event, 'e10', 'oldest entries fall out first');
+  assert.deepEqual(P.appendTimerDiagLog(log, NaN, 'x', 'y'), log, 'invalid stamp leaves the ring untouched');
+});
+
+test('AH-2317: overnight drive — frozen ticks, visible thaw, catch-up refresh, warning clears', () => {
+  // Simulate the 17 Dec night with the pure pieces: timer refresh
+  // at 00:25, no ticks while frozen, tab visible again at 07:58.
+  const lastReload = 2000000000000; // 00:25 stand-in
+  const thaw = lastReload + (7 * 60 + 33) * 60000; // 07:58 stand-in
+  assert.match(P.describeTickGap(lastReload, thaw, true), /tick gap 7h 33m/, 'the freeze is visible in retrospect from stamps alone');
+  assert.equal(P.isRefreshOverdue(thaw, lastReload), true);
+  assert.equal(P.nextReloadAfterVisibility(thaw, lastReload + 15 * 60000, 15, false, () => 0.5), thaw,
+    'becoming visible with the 00:40 deadline long past fires immediately');
+  const afterReload = P.describeTimerStallWarning({ nowMs: thaw + 1000, lastReloadAtMs: thaw, visible: true, autoRefreshOn: true, stopped: false });
+  assert.equal(afterReload, '', 'once the catch-up timer refresh lands the warning clears');
+});
+
+test('AH-2317: runtime wiring — tick stamp persisted, gate/gap/stopped/catch-up diags, panel warning, export', () => {
+  assert.match(src, /gmSet\('lastTickAtMs', tickNow\)/, 'every tick persists its time');
+  assert.match(src, /describeTickGap\(state\.lastTickAtMs, tickNow, isHiddenDoc\(\)\)/, 'tick gaps measured between persisted stamps');
+  assert.match(src, /recordTimerDiag\('tick-gap', tickGapMsg\)/);
+  assert.match(src, /recordTimerDiag\('gate-skip', gate\.reason\)/, 'gate decision logged on every blocked due tick');
+  assert.match(src, /recordTimerDiag\('stopped',/, '6h-hidden stop trip recorded');
+  assert.match(src, /recordTimerDiag\('reload', 'auto-refresh rotation \(/, 'timer rotations recorded alongside lastReloadAt');
+  assert.match(src, /recordTimerDiag\('reload', 'auto-refresh reload \(/, 'timer reloads recorded alongside lastReloadAt');
+  assert.match(src, /nextReloadAfterVisibility\(now, prevNextReloadAt, settings\.refreshIntervalMin, isHiddenDoc\(\), Math\.random\)/, 'visibility change uses catch-up deadline');
+  assert.match(src, /isRefreshOverdue\(initNow, state\.lastReloadAt, TIMER_STALL_WARN_MS\)/, 'load-time catch-up when the timer refresh is overdue');
+  assert.match(src, /timerStallWarning: describeTimerStallWarning\(\{/);
+  assert.match(src, /visible: !isHiddenDoc\(\)/, 'panel warning only while visible');
+  assert.match(src, /timerDiagnostics: \{ lastTickAtISO:/, 'Download JSON exports the timer evidence');
+  assert.match(src, /log: state\.timerDiagLog/, 'diagnostics ring included in the export');
+  assert.match(src, /state\.timerDiagLog = sanitizeTimerDiagLog\(gmGet\('timerDiagLog', \[\]\)\)/, 'diagnostics restored across reloads');
+  // Backfill no-scroll behaviour untouched by AH-2317.
+  assert.match(src, /initialGapClosed/, 'backfill gap-close path still present');
 });
