@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,8 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.8, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.8/);
+test('header: search pages only, v0.3.9, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.9/);
   assert.doesNotMatch(src, /@version\s+0\.3\.7(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.6/);
   assert.doesNotMatch(src, /@version\s+0\.3\.5/);
@@ -228,7 +228,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.8');
+  assert.equal(payload.version, '0.3.9');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -614,7 +614,35 @@ test('server queries: rotation index, exact chunk match, search URL', () => {
   assert.equal(P.nextChunkIndex(2, 3), 0);
   assert.equal(P.nextChunkIndex(-1, 3), 0);
   assert.equal(P.nextChunkIndex(0, 0), 0);
-  assert.equal(P.buildSearchUrl('$AAAA OR $BBBB'), 'https://x.com/search?q=%24AAAA%20OR%20%24BBBB&f=live');
+  assert.equal(P.buildSearchUrl('$AAAA OR $BBBB'), 'https://x.com/search?q=%24AAAA%20OR%20%24BBBB%20-filter%3Areplies%20-filter%3Aretweets%20lang%3Aen&f=live');
+});
+
+test('AH-2302: built search URL carries replies/retweets/lang filters plus f=live, suffixed chunk still resolves', () => {
+  assert.equal(P.SEARCH_FILTER_SUFFIX, ' -filter:replies -filter:retweets lang:en');
+  const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
+  const url = P.buildSearchUrl('$AAAA OR $BBBB');
+  const u = new URL(url);
+  assert.equal(u.pathname, '/search');
+  assert.equal(u.searchParams.get('f'), 'live', 'f=live kept');
+  const q = u.searchParams.get('q');
+  assert.equal(q, '$AAAA OR $BBBB -filter:replies -filter:retweets lang:en');
+  assert.ok(q.includes('-filter:replies'), 'replies filtered at source');
+  assert.ok(q.includes('-filter:retweets'), 'reposts filtered at source');
+  assert.ok(q.includes('lang:en'), 'English only at source');
+  // No engagement, verified, or date operators sneak in.
+  assert.doesNotMatch(q, /min_faves|min_retweets|filter:verified|filter:blue_verified|filter:news|since:|until:/);
+  // Chunk matching reads cashtags only: the suffix changes nothing.
+  assert.deepEqual(P.tickerSetFromQuery(q), ['AAAA', 'BBBB'], 'ticker set unchanged by suffix');
+  assert.equal(P.chunkIndexForQuery(q, chunks), 0, 'suffixed chunk 1 query resolves to chunk 0');
+  assert.equal(P.chunkIndexForQuery(new URLSearchParams(new URL(P.buildSearchUrl('$CCCC')).search).get('q'), chunks), 1, 'suffixed single-ticker query resolves to chunk 1');
+  assert.equal(P.chunkIndexForQuery(new URLSearchParams(new URL(P.buildSearchUrl('$DDDD OR $EEEE')).search).get('q'), chunks), 2, 'suffixed chunk 3 query resolves to chunk 2');
+  assert.equal(P.chunkStateKeyForQuery(q), P.chunkStateKeyForQuery('$AAAA OR $BBBB'), 'per-chunk backfill state key unchanged by suffix');
+  assert.equal(P.queryIsWatchedPure(q, chunks), true, 'suffixed page query is still watched');
+  // The suffixed page query is what ingest receives as the batch query
+  // (buildCollectorPayload carries currentQuery()), so server-side
+  // grouping sees one consistent suffixed string per chunk.
+  const payload = P.buildCollectorPayload([], { query: q });
+  assert.equal(payload.query, '$AAAA OR $BBBB -filter:replies -filter:retweets lang:en');
 });
 
 test('AH-2274: ticker-set extraction normalizes case, $ and whitespace', () => {
@@ -852,11 +880,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.8');
+  assert.equal(P.SCRIPT_VERSION, '0.3.9');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.8', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.8');
+  assert.equal(P.formatVersionLabel(), 'v0.3.9', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.9');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -947,7 +975,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.8');
+  assert.equal(P.parseScriptVersion(src), '0.3.9');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {

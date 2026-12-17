@@ -117,6 +117,18 @@ explicitly not in this script.
   making the tab visible again re-runs an unclosed backfill (hidden
   timers are throttled to ~1/min and X does not paginate hidden).
   Varuna's search-feed status flags dense-surrounded capture holes.
+- Source-side search filters (v0.3.9, AH-2302): every search URL the
+  collector builds now appends ` -filter:replies -filter:retweets
+  lang:en` to the chunk query (keeping `&f=live`), so replies, reposts
+  and non-English posts are filtered by X at the source instead of
+  being captured and dropped server-side afterwards. No engagement
+  floor, no verified filter and no date window are applied — they
+  would kill early breaking-news signal or fight rotation/backfill.
+  Chunk matching is unchanged: it compares ticker sets, and the suffix
+  carries no cashtags, so a suffixed page query still resolves to its
+  chunk (and keys the same per-chunk backfill state). The suffixed
+  query is also the batch query sent to ingest, consistently for every
+  capture from v0.3.9 on.
 
 ## What it never does
 
