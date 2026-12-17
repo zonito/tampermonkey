@@ -135,6 +135,18 @@ explicitly not in this script.
   the timeline) warns in the panel; GraphQL delivery is counted
   per load with a DOM-only warning, and interception injects a
   page-realm hook at document-start (direct patch as fallback).
+- Live hole fix (v0.3.12, AH-2328): v0.3.11 still left ~520s holes
+  on both chunks live (new chunk-1 hole 21:22:27-21:31:07, 17 Dec,
+  tab alive and rotating). Two mechanisms: DOM scans handed the
+  gap verdict one aggregated batch of every rendered cell, so a
+  stray deep cell in a fresh viewport straddled the boundary and
+  sealed the inter-visit window below the fold; and fixed 1.2s dig
+  steps outran X pagination/rendering, ending digs `no-more` before
+  the next page mounted. DOM cells now ingest as single-cell
+  verdict batches, dig steps wait for the render to settle
+  (deepest-id advance, up to 4s) before scrolling again, and the
+  page-realm GraphQL hook retries on load if document-start ran
+  before `documentElement` existed.
 - Source-side search filters (v0.3.9, AH-2302): every search URL the
   collector builds now appends ` -filter:replies -filter:retweets
   lang:en` to the chunk query (keeping `&f=live`), so replies, reposts
@@ -397,6 +409,18 @@ Behaviour:
     `backfill start:` / `backfill done:` with the same text. An SPA
     navigation onto a different chunk re-freezes the snapshot and
     backfills that chunk like a fresh load.
+  - Single-cell DOM batches and render-settled steps (v0.3.12,
+    AH-2328): DOM scans ingest each rendered cell as its own
+    verdict batch, so a stray deep cell can never make an aggregate
+    batch straddle the boundary and seal the window below the fold
+    (the boundary cell still closes on its own single-id batch via
+    the previous-segment anchor). After each scroll step the dig
+    polls the DOM path until the deepest captured id advances or
+    fresh tweets arrive (up to 4s, no active time accrues while
+    waiting) before scrolling again, so slow X pagination is waited
+    out instead of being counted as three no-progress steps. The
+    page-realm GraphQL hook also retries on load when
+    document-start ran before `documentElement` existed.
   - Dead-scroll and GraphQL health (v0.3.11, AH-2324): a visit that
     closes the gap without scrolling, without touching the previous
     visit's segment (no boundary anchor) while fresh tweets arrived
