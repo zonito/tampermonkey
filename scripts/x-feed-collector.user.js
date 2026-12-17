@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.12
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed.
+// @version      0.3.13
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -31,7 +31,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.12';
+  var SCRIPT_VERSION = '0.3.13';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -1342,8 +1342,8 @@
   // AH-2301: caps raised from 100 new / 30s — a 10-minute rotation
   // gap at surge flow holds more tweets than the old caps could
   // walk back to the boundary in one visit.
-  var BACKFILL_MAX_NEW = 250;
-  var BACKFILL_TIME_CAP_MS = 60 * 1000;
+  var BACKFILL_MAX_NEW = 500;
+  var BACKFILL_TIME_CAP_MS = 120 * 1000;
   var BACKFILL_STEP_MS = 1200;
   var BACKFILL_START_DELAY_MS = 4000;
   var BACKFILL_NO_PROGRESS_MAX = 3;
@@ -1362,8 +1362,13 @@
   // steps outran slow pagination — 3 no-progress steps in ~4s ended
   // the dig (`no-more`) before the next page mounted, leaving the
   // inter-visit window uncaptured while visits kept rotating.
-  var BACKFILL_RENDER_SETTLE_MS = 4000;
+  var BACKFILL_RENDER_SETTLE_MS = 8000;
   var BACKFILL_SETTLE_POLL_MS = 300;
+  // In-visit dig restart (AH-2328 follow-up): a dig that ends
+  // no-more/capped with at least this much wall time left before
+  // the rotation deadline restarts once in place instead of
+  // leaving the hole for the next cycle.
+  var BACKFILL_RESTART_MIN_REMAINING_MS = 30000;
   var CHUNK_SEEN_IDS_MAX = 500;
 
   // Per-chunk state key: the ticker SET (AH-2274 normalization), so a
@@ -1754,6 +1759,40 @@
     return { wait: false, advanced: false };
   }
 
+  // In-visit dig restart decision (AH-2328 follow-up): a dig that
+  // ends no-more or capped (tweets/time) with enough wall time left
+  // before the rotation deadline restarts ONCE in place — same
+  // frozen snapshot and coverage chain, fresh step counters — so a
+  // slow-pagination or cap-bound first run does not leave the hole
+  // for the next cycle. Gap-closed finishes never restart (nothing
+  // left open); aborts never restart (the visit is ending anyway).
+  function shouldRestartBackfill(input) {
+    var o = input || {};
+    if (o.restarted) return false;
+    var outcome = backfillOutcome(o.outcome);
+    if (outcome !== 'no-more' && outcome !== 'capped-tweets' && outcome !== 'capped-time') return false;
+    var deadline = Number(o.deadlineMs);
+    var now = Number(o.nowMs);
+    if (!(deadline > 0) || !(now > 0)) return false;
+    var minRemaining = Math.floor(Number(o.minRemainingMs)) || 0;
+    if (minRemaining <= 0) minRemaining = BACKFILL_RESTART_MIN_REMAINING_MS;
+    return (deadline - now) > minRemaining;
+  }
+
+  // Scroller fallback decision (AH-2328 follow-up): when the dig
+  // scrolls a timeline CONTAINER that has stopped advancing the
+  // rendered timeline (settled steps with no deepest-id/fresh
+  // advance — wrong container, or X ignoring it), fall back to
+  // window scrolling for the rest of the visit instead of burning
+  // the no-progress budget on a scroller that moves nothing.
+  function shouldSwitchScroller(input) {
+    var o = input || {};
+    if (!o.hasScroller) return false;
+    var n = Math.floor(Number(o.noProgressSteps)) || 0;
+    if (n < 0) n = 0;
+    return n >= 2;
+  }
+
   // One backfill decision. Priority: paused / user / navigating
   // aborts, then the wall-clock rotation deadline (finish or abort
   // before the next auto-refresh), then gap-closed, the tweet cap and
@@ -1992,6 +2031,8 @@
       renderWaitStartMs: null,
       deepestAtStepStart: null,
       countAtStepStart: 0,
+      restartedThisVisit: false,
+      scrollerSwitched: false,
       initialGapClosed: false,
       gapHit: false,
       coveredIds: new Set(),
@@ -3131,7 +3172,10 @@
     bf.closingIds = null;
     bf.lastWait = false;
     bf.outcome = null;
-    bf.scrollerEl = findTimelineScroller();
+    // Scroller fallback memory (AH-2328 follow-up): a container
+    // that stopped advancing the timeline earlier this visit stays
+    // dropped across an in-visit restart; window scrolling resumes.
+    bf.scrollerEl = bf.scrollerSwitched ? null : findTimelineScroller();
     try { bf.savedWindowY = pageWindow().scrollY || window.scrollY || 0; } catch (e) { bf.savedWindowY = 0; }
     bf.savedContainerTop = bf.scrollerEl ? (bf.scrollerEl.scrollTop || 0) : 0;
     bf.scrolledWindow = false;
@@ -3212,6 +3256,22 @@
     }
     bf.lastWait = false;
     bf.status = 'running';
+    // Scroller health (AH-2328 follow-up): a container scroller
+    // detached by a re-render is re-found; a container whose
+    // settled steps stopped advancing the timeline (2 no-progress
+    // steps) is dropped for window scrolling this visit — burning
+    // the dig on a scroller that moves nothing was the top-only
+    // visit pattern after the v0.3.12 install.
+    if (bf.scrollerEl && bf.scrollerEl.isConnected === false) {
+      bf.scrollerEl = findTimelineScroller();
+      bf.savedContainerTop = bf.scrollerEl ? (bf.scrollerEl.scrollTop || 0) : 0;
+    }
+    if (bf.scrollerEl && shouldSwitchScroller({ hasScroller: true, noProgressSteps: bf.noProgressSteps })) {
+      log('backfill: container scroller stopped advancing the timeline; falling back to window scrolling for this visit');
+      bf.scrollerEl = null;
+      bf.scrollerSwitched = true;
+      bf.noProgressSteps = 0;
+    }
     // Movement proof (AH-2324): a step only counts as engaging the
     // timeline when the scroll position actually changed. Steps that
     // leave the position untouched (wrong scroller, X ignoring the
@@ -3255,6 +3315,30 @@
     bf.outcome = outcome;
     detachBackfillInputListeners();
     if (wasRunning) restoreBackfillScroll();
+    // In-visit restart (AH-2328 follow-up): a no-more/capped dig
+    // with wall time left in the visit window restarts ONCE in
+    // place (same frozen snapshot + coverage chain; startBackfill
+    // resets only the step counters) instead of leaving the hole
+    // for the next cycle. The health/record path below runs only
+    // on the FINAL finish, so a restarted dig is one visit.
+    if (shouldRestartBackfill({
+      outcome: outcome,
+      restarted: bf.restartedThisVisit,
+      deadlineMs: backfillDeadlineMs(state.nextReloadAt, bf.startAtMs),
+      nowMs: Date.now()
+    })) {
+      bf.restartedThisVisit = true;
+      bf.started = false;
+      bf.status = 'idle';
+      bf.phase = 'initial';
+      bf.outcome = null;
+      bf.awaitingRender = false;
+      bf.renderWaitStartMs = null;
+      log('backfill: restarting dig in place after', outcome, 'for chunk', bf.chunkKey, '(boundary', bf.boundaryId || '-', ')');
+      scheduleBackfillStart();
+      updatePanel();
+      return;
+    }
     var summary = {
       outcome: outcome,
       newCount: bf.newCount,
@@ -3348,6 +3432,8 @@
     bf.renderWaitStartMs = null;
     bf.deepestAtStepStart = null;
     bf.countAtStepStart = 0;
+    bf.restartedThisVisit = false;
+    bf.scrollerSwitched = false;
     bf.stepsDone = 0;
     bf.lastStepAtMs = null;
     bf.lastWait = false;
@@ -3386,6 +3472,7 @@
     bf.initialGapClosed = false;
     bf.awaitingRender = false;
     bf.renderWaitStartMs = null;
+    bf.restartedThisVisit = false;
     bf.gapHit = false;
     bf.closeAnchored = false;
     bf.closingIds = null;

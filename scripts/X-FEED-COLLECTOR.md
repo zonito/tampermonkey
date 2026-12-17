@@ -113,7 +113,7 @@ explicitly not in this script.
   a captured id reaches that boundary — a fresh first page from an
   earlier visit no longer seals an open hole below it. Scroll
   progress counts deepest-id advance (re-walking seen tweets above
-  an open hole is progress), caps are 250 new / 60s active, and
+  an open hole is progress), caps are 500 new / 120s active (raised in v0.3.13), and
   making the tab visible again re-runs an unclosed backfill (hidden
   timers are throttled to ~1/min and X does not paginate hidden).
   Varuna's search-feed status flags dense-surrounded capture holes.
@@ -144,9 +144,18 @@ explicitly not in this script.
   steps outran X pagination/rendering, ending digs `no-more` before
   the next page mounted. DOM cells now ingest as single-cell
   verdict batches, dig steps wait for the render to settle
-  (deepest-id advance, up to 4s) before scrolling again, and the
+  (deepest-id advance, up to 8s since v0.3.13) before scrolling again, and the
   page-realm GraphQL hook retries on load if document-start ran
   before `documentElement` existed.
+- Dig reliability follow-up (v0.3.13, AH-2328): v0.3.12 still
+  missed whole windows on several live visits (22:04-22:19Z
+  top-only bursts, 436s/465s holes). The settle timeout rose to
+  8s, caps rose to 500 new / 120s active, a container scroller
+  that stops advancing the timeline falls back to window
+  scrolling (a detached scroller is re-found), and a dig ending
+  `no-more`/capped with over 30s left in the visit window
+  restarts once in place on the same snapshot/coverage chain
+  instead of leaving the hole for the next cycle.
 - Source-side search filters (v0.3.9, AH-2302): every search URL the
   collector builds now appends ` -filter:replies -filter:retweets
   lang:en` to the chunk query (keeping `&f=live`), so replies, reposts
@@ -384,8 +393,8 @@ Behaviour:
   - Stop conditions, whichever first: a connected captured segment
     straddles the persisted boundary (`gap closed` — legacy state
     without a boundary falls back to a connected snapshot overlap
-    and takes the segment bottom as its first boundary); 250 newly
-    captured tweets (`capped at 250 new`); 60s of active scrolling
+    and takes the segment bottom as its first boundary); 500 newly
+    captured tweets (`capped at 500 new`); 120s of active scrolling
     (`time cap (60s)` — timer-throttle gaps count at most 3s per
     step, so a hidden tab's ~1/min timers do not burn the budget);
     3 steps with neither a new tweet nor a deeper oldest id (`end
@@ -404,7 +413,7 @@ Behaviour:
     fallback into the same dedupe, queue+retry and send path — the
     backfill adds no fetches and no send path of its own.
   - Observation: the panel Backfill row (after Next rotation) shows
-    e.g. `42 new, gap closed` or `capped at 250 new` (tooltip: chunk
+    e.g. `42 new, gap closed` or `capped at 500 new` (tooltip: chunk
     key, snapshot size, newest snapshot id); the console logs
     `backfill start:` / `backfill done:` with the same text. An SPA
     navigation onto a different chunk re-freezes the snapshot and
@@ -416,11 +425,16 @@ Behaviour:
     (the boundary cell still closes on its own single-id batch via
     the previous-segment anchor). After each scroll step the dig
     polls the DOM path until the deepest captured id advances or
-    fresh tweets arrive (up to 4s, no active time accrues while
+    fresh tweets arrive (up to 8s since v0.3.13, no active time accrues while
     waiting) before scrolling again, so slow X pagination is waited
     out instead of being counted as three no-progress steps. The
     page-realm GraphQL hook also retries on load when
-    document-start ran before `documentElement` existed.
+    document-start ran before `documentElement` existed. Since
+    v0.3.13 the settle timeout is 8s, caps are 500 new / 120s
+    active, a container scroller whose settled steps stop
+    advancing the timeline falls back to window scrolling (a
+    detached scroller is re-found), and a `no-more`/capped dig
+    with over 30s of visit window left restarts once in place.
   - Dead-scroll and GraphQL health (v0.3.11, AH-2324): a visit that
     closes the gap without scrolling, without touching the previous
     visit's segment (no boundary anchor) while fresh tweets arrived

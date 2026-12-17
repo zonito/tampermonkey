@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, renderSettleDecision, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.12, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.12/);
+test('header: search pages only, v0.3.13, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.13/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.12(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.11(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.10(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.9(\s|$)/);
@@ -231,7 +232,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.12');
+  assert.equal(payload.version, '0.3.13');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -895,11 +896,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.12');
+  assert.equal(P.SCRIPT_VERSION, '0.3.13');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.12', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.12');
+  assert.equal(P.formatVersionLabel(), 'v0.3.13', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.13');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -990,7 +991,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.12');
+  assert.equal(P.parseScriptVersion(src), '0.3.13');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1288,8 +1289,8 @@ test('AH-2289: per-chunk visit state sanitizes, upserts newest-monotonic, caps s
 });
 
 test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, priority order', () => {
-  assert.equal(P.BACKFILL_MAX_NEW, 250);
-  assert.equal(P.BACKFILL_TIME_CAP_MS, 60000);
+  assert.equal(P.BACKFILL_MAX_NEW, 500);
+  assert.equal(P.BACKFILL_TIME_CAP_MS, 120000);
   assert.equal(P.BACKFILL_STEP_MS, 1200);
   assert.equal(P.BACKFILL_START_DELAY_MS, 4000);
   assert.equal(P.BACKFILL_NO_PROGRESS_MAX, 3);
@@ -1302,9 +1303,9 @@ test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, 
   const dec = (over) => P.decideBackfillStep({ ...base, ...over });
   assert.deepEqual(dec({}), { action: 'scroll', outcome: null, newCount: 0 });
   assert.deepEqual(dec({ snapshotHit: true }), { action: 'finish', outcome: 'gap-closed', newCount: 0 });
-  assert.deepEqual(dec({ newCount: 250 }), { action: 'finish', outcome: 'capped-tweets', newCount: 250 });
+  assert.deepEqual(dec({ newCount: 500 }), { action: 'finish', outcome: 'capped-tweets', newCount: 500 });
   assert.equal(dec({ newCount: 249 }).action, 'scroll', '249 new is still under the cap');
-  assert.deepEqual(dec({ activeMs: 60000 }), { action: 'finish', outcome: 'capped-time', newCount: 0 });
+  assert.deepEqual(dec({ activeMs: 120000 }), { action: 'finish', outcome: 'capped-time', newCount: 0 });
   assert.equal(dec({ snapshotHit: true, newCount: 150 }).outcome, 'gap-closed', 'gap-closed beats the tweet cap when both land together');
   assert.equal(dec({ nowMs: 190000, deadlineMs: 190000 }).outcome, 'aborted-rotation', 'at the deadline the run aborts before the refresh');
   assert.equal(dec({ nowMs: 189999, deadlineMs: 190000, snapshotHit: true }).outcome, 'gap-closed', 'just before the deadline a closed gap still counts');
@@ -1314,7 +1315,7 @@ test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, 
   assert.equal(dec({ navigating: true }).outcome, 'aborted-rotation', 'a started navigation ends the run');
   assert.deepEqual(dec({ typing: true }), { action: 'wait', outcome: null, newCount: 0 }, 'typing waits without scrolling');
   assert.equal(dec({ composerOpen: true }).action, 'wait', 'an open composer waits too');
-  assert.equal(dec({ typing: true, activeMs: 60000 }).outcome, 'capped-time', 'the time cap outranks the typing wait');
+  assert.equal(dec({ typing: true, activeMs: 120000 }).outcome, 'capped-time', 'the time cap outranks the typing wait');
   assert.equal(dec({ typing: true, snapshotHit: true }).outcome, 'gap-closed', 'a closed gap outranks the typing wait');
   assert.deepEqual(dec({ noProgressSteps: 3 }), { action: 'finish', outcome: 'no-more', newCount: 0 });
   assert.equal(dec({ noProgressSteps: 2 }).action, 'scroll');
@@ -1342,8 +1343,8 @@ test('AH-2289: snapshot hit, panel labels, backfill health reuses the capture-he
   assert.equal(P.formatBackfillLabel({ status: 'running', newCount: 3 }), '3 new, scrolling');
   assert.equal(P.formatBackfillLabel({ status: 'waiting', newCount: 0 }), 'waiting (typing)');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'gap-closed', newCount: 42 }), '42 new, gap closed');
-  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-tweets', newCount: 250 }), 'capped at 250 new');
-  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-time', newCount: 7 }), '7 new, time cap (60s)');
+  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-tweets', newCount: 500 }), 'capped at 500 new');
+  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'capped-time', newCount: 7 }), '7 new, time cap (120s)');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'no-more', newCount: 0 }), '0 new, end of timeline');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'aborted-rotation', newCount: 5 }), '5 new, aborted before refresh');
   assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'aborted-user', newCount: 5 }), '5 new, stopped (you scrolled)');
@@ -1366,7 +1367,7 @@ test('AH-2289: snapshot hit, panel labels, backfill health reuses the capture-he
   assert.equal(P.evaluateBackfillHealth({ zeroStreak: 2, outcome: 'no-more', newCount: 0, hadSnapshot: true, paused: true }).zeroStreak, 2, 'paused sessions leave the streak untouched');
 });
 
-test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy past cap stops at 250', () => {
+test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy past cap stops at 500', () => {
   // Drive the pure pieces as the browser loop does, boundary-aware
   // (AH-2301): the snapshot is seeded into dedupe, the initial
   // viewport settles first, then 20-tweet pages arrive newest-first
@@ -1447,8 +1448,8 @@ test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy
   // boundary; the boundary does not move, so the next visit digs on.
   const capped = driveVisit({ snapshotIds: snapshot50, boundaryId: '1000', streamIds: rangeDesc(5000, 1000), initialCount: 20 });
   assert.equal(capped.outcome, 'capped-tweets', 'the cap bounds busy chunks');
-  assert.ok(capped.newCount >= 250, 'page granularity crosses the cap before the decision lands (got ' + capped.newCount + ')');
-  assert.equal(capped.label, 'capped at 250 new');
+  assert.ok(capped.newCount >= 500, 'page granularity crosses the cap before the decision lands (got ' + capped.newCount + ')');
+  assert.equal(capped.label, 'capped at 500 new');
   assert.equal(capped.boundaryAfter, '1000', 'a capped visit never advances the boundary');
   // First ever visit (no snapshot, no boundary): short timeline ends
   // by no-progress once the deepest id stops advancing.
@@ -2024,12 +2025,12 @@ test('AH-2328: single-cell DOM batches — a stray deep cell cannot seal the win
 });
 
 test('AH-2328: render settle — wait for the next page, stop waiting on advance, gap hit, or timeout', () => {
-  assert.equal(P.BACKFILL_RENDER_SETTLE_MS, 4000);
+  assert.equal(P.BACKFILL_RENDER_SETTLE_MS, 8000);
   assert.equal(P.BACKFILL_SETTLE_POLL_MS, 300);
   assert.deepEqual(P.renderSettleDecision({}), { wait: false, advanced: false });
   assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 1200 }), { wait: true, advanced: false });
-  assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 3999 }), { wait: true, advanced: false });
-  assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 4000 }), { wait: false, advanced: false });
+  assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 7999 }), { wait: true, advanced: false });
+  assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 8000 }), { wait: false, advanced: false });
   assert.deepEqual(P.renderSettleDecision({ awaiting: true, waitedMs: 9000 }), { wait: false, advanced: false });
   assert.deepEqual(P.renderSettleDecision({ awaiting: true, advanced: true, waitedMs: 300 }), { wait: false, advanced: true });
   assert.deepEqual(P.renderSettleDecision({ awaiting: true, gapHit: true, waitedMs: 300 }), { wait: false, advanced: true });
@@ -2045,4 +2046,51 @@ test('AH-2328 wiring: per-cell DOM ingest, settle gate, late hook retry', () => 
   assert.match(src, /scheduleBackfillTick\(BACKFILL_SETTLE_POLL_MS\)/, 'settle polls on the short cadence');
   assert.match(src, /function retryPageRealmHook\(\)/, 'late hook retry present');
   assert.match(src, /retryPageRealmHook\(\);/, 'init retries the page hook once the DOM exists');
+});
+
+// --- Dig reliability follow-up (AH-2328, v0.3.13): synthetic only. ---
+// Post-v0.3.12 live replay: several visits still ended top-only
+// (22:04-22:19Z bursts) — 4s settle still shorter than pagination
+// latency (3 settled no-advance steps = no-more), the 250-new cap
+// was consumed deep-walking flood backlog, and a container
+// scroller that stops advancing the timeline burned the dig.
+
+test('AH-2328 follow-up: restart decision — no-more/capped restart once with wall time left, never gap-closed or aborts', () => {
+  assert.equal(P.BACKFILL_RESTART_MIN_REMAINING_MS, 30000);
+  const base = { outcome: 'no-more', restarted: false, deadlineMs: 100000, nowMs: 40000 };
+  assert.equal(P.shouldRestartBackfill(base), true, 'no-more with 60s left restarts');
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'capped-tweets' }), true);
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'capped-time' }), true);
+  assert.equal(P.shouldRestartBackfill({ ...base, restarted: true }), false, 'only once per visit');
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'gap-closed' }), false, 'nothing left open');
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'aborted-rotation' }), false);
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'aborted-user' }), false);
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'aborted-paused' }), false);
+  assert.equal(P.shouldRestartBackfill({ ...base, nowMs: 71000 }), false, '29s left is too little');
+  assert.equal(P.shouldRestartBackfill({ ...base, nowMs: 69999 }), true, 'just over 30s left restarts');
+  assert.equal(P.shouldRestartBackfill({ ...base, deadlineMs: 0 }), false, 'no deadline, no restart');
+  assert.equal(P.shouldRestartBackfill({ ...base, nowMs: 0 }), false);
+  assert.equal(P.shouldRestartBackfill({}), false);
+  assert.equal(P.shouldRestartBackfill({ ...base, minRemainingMs: 10000, nowMs: 95000 }), false, 'explicit min-remaining wins');
+});
+
+test('AH-2328 follow-up: scroller switch — only a container scroller with 2 settled no-advance steps', () => {
+  assert.equal(P.shouldSwitchScroller({ hasScroller: true, noProgressSteps: 2 }), true);
+  assert.equal(P.shouldSwitchScroller({ hasScroller: true, noProgressSteps: 5 }), true);
+  assert.equal(P.shouldSwitchScroller({ hasScroller: true, noProgressSteps: 1 }), false);
+  assert.equal(P.shouldSwitchScroller({ hasScroller: true, noProgressSteps: 0 }), false);
+  assert.equal(P.shouldSwitchScroller({ hasScroller: false, noProgressSteps: 3 }), false, 'window scrolling is already the fallback');
+  assert.equal(P.shouldSwitchScroller({}), false);
+});
+
+test('AH-2328 follow-up wiring: settle 8s, caps 500/120s, scroller switch, in-visit restart', () => {
+  assert.match(src, /var BACKFILL_RENDER_SETTLE_MS = 8000;/);
+  assert.match(src, /var BACKFILL_MAX_NEW = 500;/);
+  assert.match(src, /var BACKFILL_TIME_CAP_MS = 120 \* 1000;/);
+  assert.match(src, /shouldSwitchScroller\(\{ hasScroller: true, noProgressSteps: bf\.noProgressSteps \}\)/, 'tick switches off a dead container scroller');
+  assert.match(src, /bf\.scrollerEl\.isConnected === false/, 'detached scroller is re-found');
+  assert.match(src, /bf\.scrollerSwitched \? null : findTimelineScroller\(\)/, 'restart keeps the window fallback');
+  assert.match(src, /shouldRestartBackfill\(\{/, 'finishBackfill consults the restart decision');
+  assert.match(src, /restarting dig in place after/, 'restart is logged');
+  assert.match(src, /bf\.restartedThisVisit = true;/, 'restart happens at most once per visit');
 });
