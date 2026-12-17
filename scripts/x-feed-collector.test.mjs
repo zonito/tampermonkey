@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.13, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.13/);
+test('header: search pages only, v0.3.14, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.14/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.13(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.12(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.11(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.10(\s|$)/);
@@ -232,7 +233,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.13');
+  assert.equal(payload.version, '0.3.14');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -896,11 +897,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.13');
+  assert.equal(P.SCRIPT_VERSION, '0.3.14');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.13', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.13');
+  assert.equal(P.formatVersionLabel(), 'v0.3.14', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.14');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -991,7 +992,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.13');
+  assert.equal(P.parseScriptVersion(src), '0.3.14');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1444,7 +1445,7 @@ test('AH-2289: synthetic drain — busy chunk closes at 42 new, quiet at 0, busy
   assert.deepEqual({ outcome: quiet.outcome, newCount: quiet.newCount, label: quiet.label }, {
     outcome: 'gap-closed', newCount: 0, label: '0 new, gap closed'
   }, 'quiet chunk closes at the boundary without recapturing');
-  // Very busy chunk: the 250-new cap stops the scroll before the
+  // Very busy chunk: the 500-new cap stops the scroll before the
   // boundary; the boundary does not move, so the next visit digs on.
   const capped = driveVisit({ snapshotIds: snapshot50, boundaryId: '1000', streamIds: rangeDesc(5000, 1000), initialCount: 20 });
   assert.equal(capped.outcome, 'capped-tweets', 'the cap bounds busy chunks');
@@ -2093,4 +2094,20 @@ test('AH-2328 follow-up wiring: settle 8s, caps 500/120s, scroller switch, in-vi
   assert.match(src, /shouldRestartBackfill\(\{/, 'finishBackfill consults the restart decision');
   assert.match(src, /restarting dig in place after/, 'restart is logged');
   assert.match(src, /bf\.restartedThisVisit = true;/, 'restart happens at most once per visit');
+});
+
+test('AH-2328 follow-up 2 wiring: largest-overflow scroller, both-surface steps, window-to-container retry', () => {
+  assert.match(src, /\(sh - ch\) > bestOverflow/, 'scroller pick takes the largest-overflow ancestor, not the first decoy');
+  assert.match(src, /bf\.scrolledContainer = true;/);
+  assert.match(src, /bf\.scrolledWindow = true;/);
+  assert.match(src, /adopting container scroller/, 'window-only dead steps adopt a container mid-dig');
+  // Both-surface steps: the step function must not early-return on
+  // the container branch (the v0.3.13 shape left window timelines
+  // unmoved under container steps).
+  const stepStart = src.indexOf('function doBackfillScrollStep()');
+  const stepEnd = src.indexOf('// Put the viewport back where the reader left it.', stepStart);
+  assert.ok(stepStart >= 0 && stepEnd > stepStart, 'scroll step section present');
+  const stepSrc = src.slice(stepStart, stepEnd);
+  assert.doesNotMatch(stepSrc, /return true;/, 'no early return: both surfaces scroll every step');
+  assert.match(stepSrc, /pw\.scrollBy\(0, winStep\)/);
 });

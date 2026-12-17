@@ -156,6 +156,15 @@ explicitly not in this script.
   `no-more`/capped with over 30s left in the visit window
   restarts once in place on the same snapshot/coverage chain
   instead of leaving the hole for the next cycle.
+- Both-surface dig steps (v0.3.14, AH-2328): single-surface steps
+  only moved whichever surface was chosen, and the first overflow
+  ancestor could be a decoy container — a window-scrolled timeline
+  never paginated under container steps (and vice versa), reading
+  as top-only visits. The scroller pick now takes the
+  largest-overflow ancestor, every dig step scrolls both the
+  container and the window (both restored at dig end), and
+  window-only steps that stop advancing adopt a container
+  scroller found mid-dig.
 - Source-side search filters (v0.3.9, AH-2302): every search URL the
   collector builds now appends ` -filter:replies -filter:retweets
   lang:en` to the chunk query (keeping `&f=live`), so replies, reposts
