@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.10
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged.
+// @version      0.3.11
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -31,7 +31,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.10';
+  var SCRIPT_VERSION = '0.3.11';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -314,6 +314,45 @@
     return { handle: m[1], id: m[2] };
   }
 
+  // The one status link that IS the cell's own tweet (AH-2324). A cell
+  // carries several /status/ links: the timestamp link wrapping the
+  // <time> element is the cell's tweet; quote-card links point at the
+  // quoted (often ancient) tweet. Emitting a tweet per link sent bogus
+  // quote ids to the server and, worse, let idsReachBoundary fire on a
+  // fresh first page sitting above an open hole. Primary = the first
+  // /status/ link containing a <time> descendant; without one (legacy
+  // stubs, unusual markup) the first /status/ link stands. Links are
+  // stubs or real anchors (getAttribute/querySelector).
+  function primaryStatusRef(container) {
+    if (!container) return null;
+    var links = [];
+    try {
+      if (typeof container.querySelectorAll === 'function') {
+        links = container.querySelectorAll('a[href*="/status/"]') || [];
+      }
+    } catch (e) { links = []; }
+    if (!links.length && typeof container.querySelector === 'function') {
+      try {
+        var single = container.querySelector('a[href*="/status/"]');
+        if (single) links = [single];
+      } catch (e) { links = []; }
+    }
+    var firstRef = null;
+    for (var i = 0; i < links.length; i++) {
+      var link = links[i];
+      if (!link) continue;
+      var href = '';
+      try { href = link.getAttribute ? (link.getAttribute('href') || '') : (link.href || ''); } catch (e) { href = ''; }
+      var ref = statusRefFromHref(href);
+      if (!ref) continue;
+      if (!firstRef) firstRef = ref;
+      try {
+        if (link.querySelector && link.querySelector('time')) return ref;
+      } catch (e) { /* keep the first-link fallback */ }
+    }
+    return firstRef;
+  }
+
   // Best visible prose for a tweet cell: the dedicated text block when
   // present, else the longest descendant block (UI chrome lines stay
   // short; tweet prose is the long block). Best-effort by design: the
@@ -370,13 +409,12 @@
   }
 
   // Extract a tweet from one rendered <article> (legacy testid markup).
-  // Returns null when no /status/ link is found.
+  // Only the cell's primary status link counts (AH-2324): a quote-card
+  // link inside the article must never become this cell's tweet.
+  // Returns null when no primary /status/ link is found.
   function extractDomTweet(article, query) {
     if (!article || typeof article.querySelector !== 'function') return null;
-    var link = article.querySelector('a[href*="/status/"]');
-    if (!link) return null;
-    var href = link.getAttribute ? link.getAttribute('href') : (link.href || '');
-    var ref = statusRefFromHref(href);
+    var ref = primaryStatusRef(article);
     if (!ref) return null;
     return extractDomTweetFromRef(article, ref, query);
   }
@@ -1243,6 +1281,37 @@
     return { zeroStreak: streak, warn: streak >= 2, warning: captureHealthWarning(streak) };
   }
 
+  // GraphQL delivery health (AH-2324): DOM capture works but the
+  // GraphQL interceptor delivered zero tweets this load, twice in a
+  // row. The backfill then only ever sees the rendered viewport, so
+  // pagination digs are blind below the fold. Counted separately from
+  // capture health (which covers total capture failure); any parsed
+  // GraphQL tweet resets the streak. Paused sessions prove nothing.
+  function graphqlHealthWarning(zeroStreak) {
+    var z = Math.floor(Number(zeroStreak)) || 0;
+    if (z < 2) return '';
+    return 'GraphQL capture delivered nothing in ' + z + ' refreshes while DOM capture worked — backfill only sees the rendered viewport, check X GraphQL shape change';
+  }
+
+  function evaluateGraphqlHealth(input) {
+    var o = input || {};
+    var streak = Math.floor(Number(o.zeroStreak)) || 0;
+    if (streak < 0) streak = 0;
+    if (o.paused) {
+      return { zeroStreak: streak, warn: streak >= 2, warning: graphqlHealthWarning(streak) };
+    }
+    if (Number(o.graphqlTweetsThisLoad) > 0) {
+      return { zeroStreak: 0, warn: false, warning: '' };
+    }
+    if (!(Number(o.domCapturedThisLoad) > 0)) {
+      // Nothing captured from either source this load (quiet chunk):
+      // proves nothing about GraphQL delivery; keep the streak.
+      return { zeroStreak: streak, warn: streak >= 2, warning: graphqlHealthWarning(streak) };
+    }
+    streak += 1;
+    return { zeroStreak: streak, warn: streak >= 2, warning: graphqlHealthWarning(streak) };
+  }
+
   // ---- Panel warnings (AH-2288) ----
   // Fixed order, plain words: stall first (rotation not moving), then
   // capture health, then the unmatched explainer, then the update
@@ -1251,7 +1320,7 @@
   function buildPanelWarnings(input) {
     var o = input || {};
     var out = [];
-    var keys = ['stallWarning', 'captureWarning', 'backfillWarning', 'unmatchedWarning', 'updateWarning', 'timerStallWarning'];
+    var keys = ['stallWarning', 'captureWarning', 'graphqlWarning', 'backfillWarning', 'deadScrollWarning', 'unmatchedWarning', 'updateWarning', 'timerStallWarning'];
     for (var i = 0; i < keys.length; i++) {
       var v = o[keys[i]];
       if (typeof v === 'string' && v.trim()) out.push(v);
@@ -1343,28 +1412,106 @@
     return ids || [];
   }
 
-  // AH-2301 boundary-contiguity gap test. Each chunk persists a
-  // boundary id: the deepest tweet id such that coverage from the
-  // newest capture down to it is contiguous. The gap is closed only
-  // when an incoming batch reaches an id at or below the boundary.
-  // The v0.3.7 rule (any snapshot id anywhere in the batch) sealed
-  // holes permanently: once a visit captured a fresh first page
-  // without closing the gap beneath it, those ids entered the
-  // snapshot and every later visit stopped scrolling at that first
-  // page, above the hole, forever. With no boundary yet (legacy
-  // state), fall back to the snapshot-set test for one visit.
-  function idsReachBoundary(ids, boundaryId, snapshotIds) {
+  // Id strings of a batch (tweet-like objects or raw ids), in order.
+  function tweetIdsOf(ids) {
     var list = idListOf(ids);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var raw = list[i] && list[i].id !== undefined ? list[i].id : list[i];
+      if (raw === null || raw === undefined || raw === '') continue;
+      out.push(String(raw));
+    }
+    return out;
+  }
+
+  // AH-2301 boundary-contiguity gap test, hardened in AH-2324. Each
+  // chunk persists a boundary id: the deepest tweet id such that
+  // coverage from the newest capture down to it is contiguous. The
+  // gap closes only when ONE timeline segment straddles the boundary
+  // (ids on both sides of it, or the boundary id itself): the segment
+  // is contiguous by construction (one GraphQL page, one rendered
+  // window), so a straddle proves the captured stream crosses the
+  // boundary with no hole inside the segment. The pre-AH-2324 test
+  // (ANY id at/below the boundary anywhere in the batch) fired on a
+  // single stray deep id — e.g. a quote-card link to an ancient tweet
+  // inside a fresh DOM batch — and sealed the hole below the page.
+  // With no boundary yet (legacy state), fall back to the
+  // snapshot-overlap test; batchClosesGap adds the connection proof
+  // the browser verdict needs on top of this local test.
+  function idsReachBoundary(ids, boundaryId, snapshotIds) {
+    var list = tweetIdsOf(ids);
     var boundary = boundaryId ? String(boundaryId) : '';
     if (boundary && /^\d+$/.test(boundary)) {
-      for (var i = 0; i < list.length; i++) {
-        var raw = list[i] && list[i].id !== undefined ? list[i].id : list[i];
-        if (raw === null || raw === undefined || raw === '') continue;
-        if (compareTweetIds(String(raw), boundary) <= 0) return true;
-      }
-      return false;
+      if (!list.length) return false;
+      var lo = oldestTweetId(list);
+      var hi = newestTweetId(list);
+      return compareTweetIds(lo, boundary) <= 0 && compareTweetIds(hi, boundary) >= 0;
     }
     return idsIntersectSnapshot(list, snapshotIds);
+  }
+
+  // True when a batch touches the PREVIOUS visit's contiguous
+  // coverage: it contains the boundary id itself, or a snapshot id
+  // inside [boundary, previous newest]. Such a batch connects to the
+  // persisted segment even when this visit's own chain has not
+  // reached it yet (a deep paginated page landing first). Legacy
+  // state (no boundary) anchors on any snapshot id in the batch.
+  function batchHasPrevAnchor(ids, boundaryId, snapshotIds, prevNewestId) {
+    var list = tweetIdsOf(ids);
+    if (!list.length) return false;
+    var boundary = boundaryId ? String(boundaryId) : '';
+    var snap = (snapshotIds instanceof Set) ? snapshotIds : null;
+    if (!snap) {
+      snap = new Set();
+      var snapList = snapshotIds || [];
+      for (var s = 0; s < snapList.length; s++) snap.add(String(snapList[s]));
+    }
+    var prevNewest = prevNewestId ? String(prevNewestId) : '';
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i];
+      if (!snap.has(id) && id !== boundary) continue;
+      if (!boundary || !/^\d+$/.test(boundary)) return true;
+      if (compareTweetIds(id, boundary) < 0) continue;
+      if (prevNewest && /^\d+$/.test(prevNewest) && compareTweetIds(id, prevNewest) > 0) continue;
+      return true;
+    }
+    return false;
+  }
+
+  // The browser gap verdict (AH-2324): a batch closes the gap only
+  // when it (a) locally reaches across the boundary (straddle, or
+  // legacy snapshot overlap) AND (b) connects to what this visit has
+  // already covered — it is this visit's first timeline batch, it
+  // shares an id with earlier batches this visit, its id interval
+  // overlaps the covered interval, or it anchors on the previous
+  // visit's segment. A deep batch landing below an unfilled segment
+  // therefore cannot seal anything: the dig must walk down through
+  // the hole, batch by overlapping batch, until a connected segment
+  // crosses the boundary.
+  function batchClosesGap(ids, boundaryId, snapshotIds, coveredIds, prevNewestId) {
+    var list = tweetIdsOf(ids);
+    if (!list.length) return false;
+    if (!idsReachBoundary(list, boundaryId, snapshotIds)) return false;
+    var covered = tweetIdsOf(coveredIds || []);
+    if (!covered.length) return true;
+    var covSet = new Set(covered);
+    for (var i = 0; i < list.length; i++) {
+      if (covSet.has(list[i])) return true;
+    }
+    var lo = oldestTweetId(list);
+    var hi = newestTweetId(list);
+    var covLo = oldestTweetId(covered);
+    var covHi = newestTweetId(covered);
+    if (compareTweetIds(hi, covLo) >= 0 && compareTweetIds(lo, covHi) <= 0) return true;
+    // Previous-segment anchor connects a batch landing below this
+    // visit's chain — boundary mode only: in legacy state any
+    // snapshot overlap would anchor, which is exactly the AH-2301
+    // hole-sealing pattern, so legacy batches must chain instead.
+    var boundaryRaw = boundaryId ? String(boundaryId) : '';
+    if (boundaryRaw && /^\d+$/.test(boundaryRaw)) {
+      return batchHasPrevAnchor(list, boundaryId, snapshotIds, prevNewestId);
+    }
+    return false;
   }
 
   // The boundary a gap-closed visit leaves behind, from the ids of
@@ -1372,8 +1519,11 @@
   // largest closing id at or below it (the crossing point nearest
   // the old boundary — deeper ids in the same page are below the
   // crossing and stray ancient quote ids never win); legacy state
-  // without a boundary takes the smallest snapshot id in the
-  // closing batch. No trigger keeps the previous boundary.
+  // without a boundary takes the closing segment's oldest id
+  // (AH-2324: the segment itself is contiguous down to its bottom,
+  // so the bottom is the sound claim — the old smallest-snapshot-id
+  // choice could sit above a hole below the segment and seal it).
+  // No trigger keeps the previous boundary.
   function boundaryOnGapClosed(prevBoundaryId, closingIds, snapshotIds) {
     var prev = prevBoundaryId ? String(prevBoundaryId) : '';
     var hasPrev = !!(prev && /^\d+$/.test(prev));
@@ -1383,21 +1533,23 @@
       var snapList = snapshotIds || [];
       for (var s = 0; s < snapList.length; s++) snap.add(String(snapList[s]));
     }
-    var list = idListOf(closingIds);
+    var list = tweetIdsOf(closingIds);
     var best = null;
     for (var i = 0; i < list.length; i++) {
-      var raw = list[i] && list[i].id !== undefined ? list[i].id : list[i];
-      if (raw === null || raw === undefined || raw === '') continue;
-      var id = String(raw);
+      var id = list[i];
       if (hasPrev) {
         if (compareTweetIds(id, prev) > 0) continue;
         if (best === null || compareTweetIds(id, best) > 0) best = id;
       } else {
+        // Legacy advance needs the snapshot overlap that proved the
+        // close; the value is the segment bottom (see header).
         if (!snap.has(id)) continue;
         if (best === null || compareTweetIds(id, best) < 0) best = id;
       }
     }
-    return best !== null ? best : (hasPrev ? prev : null);
+    if (hasPrev) return best !== null ? best : prev;
+    if (best === null) return null;
+    return oldestTweetId(list) || best;
   }
 
   var BACKFILL_OUTCOMES = ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'aborted-rotation', 'aborted-user', 'aborted-paused'];
@@ -1525,6 +1677,27 @@
     return out;
   }
 
+  // Drop per-chunk visit state whose ticker-set key is not one of the
+  // given chunks (AH-2324). Keys ARE ticker sets, so a regroup that
+  // removes a ticker or moves one between chunks orphans the old
+  // entries; purging them stops a later composition that recreates a
+  // key from resurrecting a stale boundary/snapshot from the earlier
+  // composition. Returns a new map; entries kept are sanitized.
+  function pruneChunkVisitStateForChunks(map, chunks) {
+    var keep = {};
+    var list = chunks || [];
+    for (var i = 0; i < list.length; i++) keep[chunkStateKeyForQuery(list[i])] = true;
+    var out = {};
+    var src = map || {};
+    var keys = Object.keys(src);
+    for (var k = 0; k < keys.length; k++) {
+      if (!keep[keys[k]]) continue;
+      var e = sanitizeChunkVisitEntry(keys[k], src[keys[k]]);
+      if (e) out[keys[k]] = e;
+    }
+    return out;
+  }
+
   // True when any incoming id is already in the frozen snapshot: the
   // scroll has crossed from missed tweets into previously seen ones.
   function idsIntersectSnapshot(ids, snapshotIds) {
@@ -1601,6 +1774,7 @@
     var n = Math.floor(Number(summary.newCount)) || 0;
     if (n < 0) n = 0;
     var status = String(summary.status || '');
+    if (status === 'running' && summary.scrollDead) return n + ' new, scroll not moving';
     if (status === 'running') return n + ' new, scrolling';
     if (status === 'waiting') return 'waiting (typing)';
     var outcome = backfillOutcome(summary.outcome);
@@ -1625,6 +1799,48 @@
     var z = Math.floor(Number(zeroStreak)) || 0;
     if (z < 2) return '';
     return 'Backfill found no new tweets in ' + z + ' visits, check X layout change';
+  }
+
+  // Dead scroll path (AH-2324): the path that never engages is
+  // invisible to evaluateBackfillHealth above, which only counts
+  // visits that scrolled and found nothing. A visit is dead-scroll
+  // evidence when (a) it scrolled (steps > 0) but the timeline never
+  // moved (no step changed the scroll position), or (b) it closed
+  // the gap without scrolling, without touching the previous
+  // visit's segment (no boundary anchor), while fresh tweets had
+  // arrived in the initial capture — the shortcut pattern from the
+  // 17 Dec evening, where every visit claimed gap closed and the
+  // server kept showing the holes. Anchored shortcut closes (the
+  // initial segment contains the boundary or previous-coverage ids)
+  // and visits whose scrolling demonstrably moved the timeline
+  // reset the streak. Paused visits and snapshot-less first visits
+  // prove nothing and leave it untouched; aborts prove nothing
+  // about the scroll path itself.
+  function deadScrollWarning(streak) {
+    var z = Math.floor(Number(streak)) || 0;
+    if (z < 2) return '';
+    return 'Backfill scroll never engaged in ' + z + ' visits, check X layout change';
+  }
+
+  function evaluateDeadScrollHealth(input) {
+    var o = input || {};
+    var streak = Math.floor(Number(o.deadStreak)) || 0;
+    if (streak < 0) streak = 0;
+    var calm = function () { return { deadStreak: 0, warn: false, warning: '' }; };
+    var keep = function () { return { deadStreak: streak, warn: streak >= 2, warning: deadScrollWarning(streak) }; };
+    if (o.paused || !o.hadSnapshot) return keep();
+    var outcome = backfillOutcome(o.outcome);
+    if (outcome === 'aborted-rotation' || outcome === 'aborted-user' || outcome === 'aborted-paused') return keep();
+    var steps = Math.floor(Number(o.stepsDone)) || 0;
+    if (steps < 0) steps = 0;
+    var moved = Math.floor(Number(o.scrollMovedSteps)) || 0;
+    if (moved < 0) moved = 0;
+    var dead = false;
+    if (steps > 0 && moved === 0) dead = true;
+    if (outcome === 'gap-closed' && steps === 0 && !o.closeAnchored && Number(o.initialFreshCount) > 0) dead = true;
+    if (!dead) return calm();
+    streak += 1;
+    return { deadStreak: streak, warn: streak >= 2, warning: deadScrollWarning(streak) };
   }
 
   function evaluateBackfillHealth(input) {
@@ -1724,6 +1940,11 @@
     chunkVisitState: {},
     chunkVisitDirty: false,
     backfillZeroStreak: 0,
+    backfillDeadStreak: 0,
+    graphqlZeroStreak: 0,
+    capturedThisLoadIds: new Set(),
+    capturedBySource: { graphql: 0, dom: 0 },
+    graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null },
     backfill: {
       status: 'idle',
       phase: 'initial',
@@ -1741,6 +1962,11 @@
       deepestAtLastStep: null,
       initialGapClosed: false,
       gapHit: false,
+      coveredIds: new Set(),
+      initialFreshCount: 0,
+      closeAnchored: false,
+      scrollMovedSteps: 0,
+      scrollFailures: 0,
       userScrolled: false,
       newCount: 0,
       activeMs: 0,
@@ -1807,6 +2033,10 @@
     state.chunkVisitState = sanitizeChunkVisitState(gmGet('chunkVisitState', {}));
     var savedBfZero = Math.floor(Number(gmGet('backfillZeroStreak', 0))) || 0;
     state.backfillZeroStreak = savedBfZero > 0 ? savedBfZero : 0;
+    var savedDead = Math.floor(Number(gmGet('backfillDeadStreak', 0))) || 0;
+    state.backfillDeadStreak = savedDead > 0 ? savedDead : 0;
+    var savedGqlZero = Math.floor(Number(gmGet('graphqlZeroStreak', 0))) || 0;
+    state.graphqlZeroStreak = savedGqlZero > 0 ? savedGqlZero : 0;
   } catch (e) { state.chunkVisitState = {}; }
 
   // Restore the unsent queue so a reload never silently loses tweets.
@@ -2182,6 +2412,16 @@
     // as a rotation stall. The next landing re-baselines the streak.
     state.landedState = null;
     gmSet('landedState', null);
+    // AH-2324: purge per-chunk backfill state for ticker sets the new
+    // composition no longer contains, so a stale boundary/snapshot
+    // from an earlier composition can never fire a verdict later.
+    var prunedState = pruneChunkVisitStateForChunks(state.chunkVisitState, settings.queries);
+    if (Object.keys(prunedState).length !== Object.keys(state.chunkVisitState || {}).length) {
+      log('query config changed: purged per-chunk backfill state for ticker sets no longer configured');
+    }
+    state.chunkVisitState = prunedState;
+    state.chunkVisitDirty = true;
+    persistChunkVisitState();
     // Navigate only when this tab is watching an old or new chunk; a
     // hand-typed different search is never hijacked. Typing/composer
     // defer until the refresh tick sees the gate clear.
@@ -2255,15 +2495,21 @@
     // itself is unchanged: same dedupe, queue and send path.
     ensureBackfillSnapshot();
     var bf = state.backfill;
-    // AH-2301: the gap closes only when this batch reaches the
-    // persisted boundary (legacy snapshot test while no boundary
-    // exists yet). Any-seen-id hits no longer close it: a fresh
-    // first page captured by an earlier visit sits ABOVE an open
-    // hole, and stopping there sealed the hole forever.
-    if (bf.hadSnapshot && idsReachBoundary(tweets, bf.boundaryId, bf.snapshot)) {
+    // AH-2301 + AH-2324: the gap closes only when this batch is a
+    // connected timeline segment straddling the persisted boundary
+    // (legacy snapshot-overlap while no boundary exists yet). The
+    // pre-AH-2324 any-id-at-or-below test fired on single stray deep
+    // ids (quote-card links in DOM batches) and sealed holes below
+    // the page while the server kept showing capture gaps.
+    // Connection to this visit's covered chain (or to the previous
+    // visit's segment via a boundary anchor) is required for every
+    // batch after the first, so a deep batch landing below an
+    // unfilled segment cannot close anything either.
+    if ((bf.hadSnapshot || bf.boundaryId) &&
+        batchClosesGap(tweets, bf.boundaryId, bf.snapshot, bf.coveredIds, bf.snapshotNewestId)) {
       if (!bf.closingIds) {
-        bf.closingIds = [];
-        for (var ci = 0; ci < tweets.length; ci++) bf.closingIds.push(String(tweets[ci] && tweets[ci].id !== undefined ? tweets[ci].id : tweets[ci]));
+        bf.closingIds = tweetIdsOf(tweets);
+        bf.closeAnchored = batchHasPrevAnchor(tweets, bf.boundaryId, bf.snapshot, bf.snapshotNewestId);
       }
       if (bf.running && !bf.gapHit) {
         bf.gapHit = true;
@@ -2272,6 +2518,12 @@
         bf.initialGapClosed = true;
         log('backfill: initial capture already reached the boundary for chunk', bf.chunkKey, '; gap closed without scrolling');
       }
+    }
+    // Coverage chain for the verdict above: every timeline batch of
+    // this load joins it (duplicates included — overlap is the proof).
+    if (bf.coveredIds) {
+      var batchIds = tweetIdsOf(tweets);
+      for (var bi = 0; bi < batchIds.length; bi++) bf.coveredIds.add(batchIds[bi]);
     }
     // Scroll progress (AH-2301): track the deepest id encountered
     // while scrolling, duplicates included — re-walking seen tweets
@@ -2285,8 +2537,15 @@
     var fresh = dedupeNew(tweets, state.seen);
     if (!fresh.length) return 0;
     if (bf.running) bf.newCount += fresh.length;
+    if (!bf.running && bf.phase === 'initial') bf.initialFreshCount = (bf.initialFreshCount || 0) + fresh.length;
+    if (state.capturedBySource && (source === 'graphql' || source === 'dom')) {
+      state.capturedBySource[source] += fresh.length;
+    }
     var freshIds = [];
-    for (var fi = 0; fi < fresh.length; fi++) freshIds.push(fresh[fi].id);
+    for (var fi = 0; fi < fresh.length; fi++) {
+      freshIds.push(fresh[fi].id);
+      if (state.capturedThisLoadIds) state.capturedThisLoadIds.add(String(fresh[fi].id));
+    }
     state.chunkVisitState = upsertChunkSeenIds(state.chunkVisitState, bf.chunkKey, freshIds, Date.now(), (fresh[0] && fresh[0].query) || currentQuery());
     state.chunkVisitDirty = true;
     for (var i = 0; i < fresh.length; i++) state.captured.push(fresh[i]);
@@ -2306,15 +2565,83 @@
     var q = currentQuery();
     var parsed;
     try { parsed = parseTimelineJson(json, q); } catch (e) { log('parse error', e); return; }
-    if (!parsed.tweets.length) return;
+    // Delivery counters (AH-2324): parsed pre-dedupe, so the panel and
+    // the Download JSON export can prove whether GraphQL is delivering
+    // at all, or whether DOM capture is carrying every visit.
+    state.graphqlStats.responses += 1;
+    state.graphqlStats.tweets += parsed.tweets.length;
+    state.graphqlStats.lastAtMs = Date.now();
+    if (!parsed.tweets.length) { state.graphqlStats.empty += 1; return; }
     ingestTweets(parsed.tweets, 'graphql');
   }
 
   function handleTimelineText(text) {
     if (!text) return;
     var json;
-    try { json = JSON.parse(text); } catch (e) { return; }
+    try { json = JSON.parse(text); } catch (e) { state.graphqlStats.parseFailures += 1; return; }
     handleTimelineJson(json);
+  }
+
+  // Page-realm hook (AH-2324): patching unsafeWindow.fetch from the
+  // sandbox is not always enough — if X's bundle captured the native
+  // fetch before this script ran, the patch never sees a request and
+  // capture silently degrades to DOM-only (viewport-only backfill).
+  // A script element inserted at document-start executes in the page
+  // realm before X's bundle, patches fetch/XHR there, and posts raw
+  // GraphQL response texts back through a window event. Returns true
+  // only when the hook demonstrably ran (its flag is set synchronously
+  // on execution); a CSP-blocked inline script leaves the flag unset
+  // and the caller falls back to the direct unsafeWindow patch below.
+  function installPageRealmHook(host) {
+    try {
+      if (!host || host.__xfcPageListener) return false;
+      var hookSrc = [
+        '(function () {',
+        'try {',
+        'if (window.__xfcPageHooked) return;',
+        'window.__xfcPageHooked = true;',
+        'function isGql(url) { return String(url || "").indexOf("/graphql/") !== -1; }',
+        'function emit(url, text) { try { window.dispatchEvent(new CustomEvent("xfc-graphql", { detail: { url: String(url || ""), text: String(text || "") } })); } catch (e) {} }',
+        'var origFetch = window.fetch;',
+        'if (origFetch) {',
+        'window.fetch = function (input, init) {',
+        'var url = "";',
+        'try { if (typeof input === "string") url = input; else if (input && typeof input.href === "string") url = input.href; else if (input && input.url) url = String(input.url); else if (input) url = String(input); } catch (e) { url = ""; }',
+        'var p = origFetch.apply(this, arguments);',
+        'if (isGql(url)) { try { p.then(function (resp) { try { resp.clone().text().then(function (t) { emit(url, t); }).catch(function () {}); } catch (e) {} }).catch(function () {}); } catch (e) {} }',
+        'return p;',
+        '};',
+        '}',
+        'try {',
+        'var proto = window.XMLHttpRequest && window.XMLHttpRequest.prototype;',
+        'if (proto && !proto.__xfcHooked) {',
+        'proto.__xfcHooked = true;',
+        'var origOpen = proto.open;',
+        'var origSend = proto.send;',
+        'proto.open = function (method, url) { try { this.__xfcUrl = String(url || ""); } catch (e) { this.__xfcUrl = ""; } return origOpen.apply(this, arguments); };',
+        'proto.send = function (body) { var xhr = this; if (isGql(xhr.__xfcUrl)) { xhr.addEventListener("load", function () { try { if (xhr.responseText) emit(xhr.__xfcUrl, xhr.responseText); } catch (e) {} }); } return origSend.apply(this, arguments); };',
+        '}',
+        '} catch (e) {}',
+        '} catch (e) {}',
+        '})();'
+      ].join('\n');
+      var el = document.createElement('script');
+      el.textContent = hookSrc;
+      var root = document.documentElement;
+      if (!root) return false;
+      root.appendChild(el);
+      try { el.remove(); } catch (e) { /* the hook already ran; the node is inert */ }
+      if (!host.__xfcPageHooked) return false;
+      host.__xfcPageListener = true;
+      host.addEventListener('xfc-graphql', function (ev) {
+        try {
+          var detail = ev && ev.detail;
+          if (detail && typeof detail.text === 'string') handleTimelineText(detail.text);
+        } catch (e) { /* a bad payload never breaks the page hook */ }
+      });
+      log('page-realm GraphQL hook installed');
+      return true;
+    } catch (e) { return false; }
   }
 
   function installInterceptors() {
@@ -2323,9 +2650,12 @@
     // window (unsafeWindow) instead, falling back to window when that
     // grant is unavailable. X calls SearchTimeline over fetch on the
     // search page; clone the response so the page keeps its own copy.
+    // AH-2324: the page-realm hook above goes first; the direct patch
+    // below is the fallback when script-element injection cannot run.
     var host = window;
     try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) host = unsafeWindow; } catch (e) { /* window fallback */ }
     if (host.__xfcHooked) return;
+    if (installPageRealmHook(host)) { host.__xfcHooked = true; return; }
     host.__xfcHooked = true;
     try {
       var origFetch = host.fetch;
@@ -2481,22 +2811,33 @@
     if (settings.paused) return;
     var q = currentQuery();
     var found = [];
+    var seenContainers = new Set();
     try {
       var articles = document.querySelectorAll('article[data-testid="tweet"]');
       for (var i = 0; i < articles.length; i++) {
+        if (seenContainers.has(articles[i])) continue;
+        seenContainers.add(articles[i]);
         var ta = extractDomTweet(articles[i], q);
         if (ta) found.push(ta);
       }
     } catch (e) { /* legacy markup gone: link path below still runs */ }
     try {
+      // One tweet per cell (AH-2324): gather the cell behind every
+      // /status/ link, dedupe cells, then emit only each cell's
+      // primary (timestamp) link — quote-card links inside a cell
+      // previously became bogus tweets with ancient ids.
       var links = document.querySelectorAll('a[href*="/status/"]');
+      var containers = [];
       for (var j = 0; j < links.length; j++) {
-        var href = '';
-        try { href = links[j].getAttribute ? (links[j].getAttribute('href') || '') : (links[j].href || ''); } catch (e2) { href = ''; }
-        var ref = statusRefFromHref(href);
-        if (!ref) continue;
         var container = tweetContainerForLink(links[j]);
-        var tl = extractDomTweetFromRef(container, ref, q);
+        if (!container || seenContainers.has(container)) continue;
+        seenContainers.add(container);
+        containers.push(container);
+      }
+      for (var k = 0; k < containers.length; k++) {
+        var ref = primaryStatusRef(containers[k]);
+        if (!ref) continue;
+        var tl = extractDomTweetFromRef(containers[k], ref, q);
         if (tl) found.push(tl);
       }
     } catch (e) { /* link markup changed: fallback just finds nothing */ }
@@ -2549,18 +2890,31 @@
     var entry = sanitizeChunkVisitEntry(key, (state.chunkVisitState || {})[key] || null);
     if (!entry) entry = sanitizeChunkVisitEntry(key, { key: key });
     bf.chunkKey = key;
-    bf.snapshot = new Set(entry.seenIds);
-    bf.snapshotSize = entry.seenIds.length;
-    bf.hadSnapshot = entry.seenIds.length > 0;
+    // AH-2324: the snapshot freezes the PREVIOUS visits' ids only.
+    // Ids captured earlier in this same load are already in the live
+    // map (upserted at ingest); excluding them keeps a re-freeze
+    // (chunk change) from anchoring the verdict on this load's own
+    // captures — the hole-sealing pattern from AH-2301.
+    var frozenIds = [];
+    for (var fi = 0; fi < entry.seenIds.length; fi++) {
+      if (state.capturedThisLoadIds && state.capturedThisLoadIds.has(entry.seenIds[fi])) continue;
+      frozenIds.push(entry.seenIds[fi]);
+    }
+    bf.snapshot = new Set(frozenIds);
+    bf.snapshotSize = frozenIds.length;
+    bf.hadSnapshot = frozenIds.length > 0;
     bf.snapshotNewestId = entry.newestSeenId || null;
     // AH-2301: freeze the persisted contiguity boundary for this
     // load; it only advances when a visit finishes gap-closed.
     bf.boundaryId = entry.boundaryId || null;
     bf.closingIds = null;
+    bf.coveredIds = new Set();
+    bf.initialFreshCount = 0;
+    bf.closeAnchored = false;
     bf.deepestScrollId = null;
     bf.deepestAtLastStep = null;
     bf.snapshotReady = true;
-    for (var i = 0; i < entry.seenIds.length; i++) state.seen.add(entry.seenIds[i]);
+    for (var i = 0; i < frozenIds.length; i++) state.seen.add(frozenIds[i]);
     if (bf.hadSnapshot) {
       log('backfill snapshot for chunk', key, ':', bf.snapshotSize, 'seen ids, newest', bf.snapshotNewestId || '-', ', boundary', bf.boundaryId || '-', ', last visit', entry.lastVisitAtMs ? fmtTime(entry.lastVisitAtMs) : '-');
     }
@@ -2663,7 +3017,7 @@
   function currentBackfillSummary() {
     var bf = state.backfill;
     if (!bf) return null;
-    if (bf.running) return { status: bf.status === 'waiting' ? 'waiting' : 'running', newCount: bf.newCount };
+    if (bf.running) return { status: bf.status === 'waiting' ? 'waiting' : 'running', newCount: bf.newCount, scrollDead: !!(bf.stepsDone >= 3 && (bf.scrollMovedSteps || 0) === 0) };
     if (bf.status === 'done' && bf.outcome) return { status: 'done', outcome: bf.outcome, newCount: bf.newCount };
     return null;
   }
@@ -2708,6 +3062,10 @@
     bf.deepestScrollId = null;
     bf.deepestAtLastStep = null;
     bf.stepsDone = 0;
+    bf.scrollMovedSteps = 0;
+    bf.scrollFailures = 0;
+    bf.closeAnchored = false;
+    bf.closingIds = null;
     bf.lastWait = false;
     bf.outcome = null;
     bf.scrollerEl = findTimelineScroller();
@@ -2766,7 +3124,18 @@
     }
     bf.lastWait = false;
     bf.status = 'running';
+    // Movement proof (AH-2324): a step only counts as engaging the
+    // timeline when the scroll position actually changed. Steps that
+    // leave the position untouched (wrong scroller, X ignoring the
+    // scroll, already clamped) feed the dead-scroll health warning
+    // instead of looking like a dig.
+    var posBefore = 0;
+    try { posBefore = bf.scrollerEl ? (bf.scrollerEl.scrollTop || 0) : (pageWindow().scrollY || window.scrollY || 0); } catch (e) { posBefore = 0; }
     var scrolled = doBackfillScrollStep();
+    var posAfter = posBefore;
+    try { posAfter = bf.scrollerEl ? (bf.scrollerEl.scrollTop || 0) : (pageWindow().scrollY || window.scrollY || 0); } catch (e) { posAfter = posBefore; }
+    if (!scrolled) bf.scrollFailures = (bf.scrollFailures || 0) + 1;
+    else if (posAfter !== posBefore) bf.scrollMovedSteps = (bf.scrollMovedSteps || 0) + 1;
     bf.stepsDone += 1;
     bf.countAtLastStep = bf.newCount;
     bf.deepestAtLastStep = bf.deepestScrollId;
@@ -2817,6 +3186,25 @@
       gmSet('backfillZeroStreak', health.zeroStreak);
       if (health.warn) log('backfill health:', health.warning);
     }
+    // Dead-scroll health (AH-2324): visits whose scroll path never
+    // engaged — gap closed without scrolling and without a boundary
+    // anchor while fresh tweets had arrived, or scrolling that never
+    // moved the timeline — warn in the panel after 2 in a row.
+    var deadHealth = evaluateDeadScrollHealth({
+      deadStreak: state.backfillDeadStreak,
+      outcome: outcome,
+      stepsDone: bf.stepsDone,
+      scrollMovedSteps: bf.scrollMovedSteps,
+      closeAnchored: bf.closeAnchored,
+      initialFreshCount: bf.initialFreshCount,
+      hadSnapshot: bf.hadSnapshot,
+      paused: settings.paused
+    });
+    if (deadHealth.deadStreak !== state.backfillDeadStreak) {
+      state.backfillDeadStreak = deadHealth.deadStreak;
+      gmSet('backfillDeadStreak', deadHealth.deadStreak);
+      if (deadHealth.warn) log('backfill dead-scroll health:', deadHealth.warning);
+    }
     log('backfill done: chunk', bf.chunkKey, '| ' + formatBackfillLabel({ status: 'done', outcome: outcome, newCount: bf.newCount }) + ' | boundary', bf.boundaryId || '-');
     updatePanel();
   }
@@ -2845,6 +3233,11 @@
     bf.snapshotNewestId = null;
     bf.initialGapClosed = false;
     bf.gapHit = false;
+    bf.coveredIds = new Set();
+    bf.initialFreshCount = 0;
+    bf.closeAnchored = false;
+    bf.scrollMovedSteps = 0;
+    bf.scrollFailures = 0;
     bf.userScrolled = false;
     bf.newCount = 0;
     bf.activeMs = 0;
@@ -2881,12 +3274,20 @@
     if (!bf || bf.running || settings.paused) return;
     if (bf.status !== 'done' || !bf.outcome || bf.outcome === 'gap-closed') return;
     if (!bf.snapshotReady) return;
+    // AH-2324: keep THIS load's frozen snapshot/boundary/covered
+    // chain. Re-freezing from the live visit map here re-anchored
+    // the verdict on ids captured earlier in this same load (the
+    // fresh first page above the hole), letting the re-run close
+    // instantly without digging — the AH-2301 hole-sealing pattern.
     bf.started = false;
-    bf.snapshotReady = false;
+    bf.phase = 'initial';
+    bf.initialFreshCount = 0;
     bf.initialGapClosed = false;
     bf.gapHit = false;
+    bf.closeAnchored = false;
     bf.closingIds = null;
-    ensureBackfillSnapshot();
+    bf.outcome = null;
+    bf.status = 'idle';
     scheduleBackfillStart();
     log('backfill: tab visible again; re-running unclosed backfill for chunk', bf.chunkKey, '(boundary', bf.boundaryId || '-', ')');
     updatePanel();
@@ -2986,6 +3387,20 @@
       state.zeroCaptureStreak = health.zeroStreak;
       gmSet('zeroCaptureStreak', health.zeroStreak);
       if (health.warn) log('capture health:', health.warning);
+    }
+    // GraphQL delivery health (AH-2324): DOM captures carried this
+    // load but the interceptor parsed zero GraphQL tweets — the
+    // backfill only ever sees the rendered viewport then.
+    var gqlHealth = evaluateGraphqlHealth({
+      zeroStreak: state.graphqlZeroStreak,
+      graphqlTweetsThisLoad: state.graphqlStats.tweets,
+      domCapturedThisLoad: state.capturedBySource.dom,
+      paused: settings.paused
+    });
+    if (gqlHealth.zeroStreak !== state.graphqlZeroStreak) {
+      state.graphqlZeroStreak = gqlHealth.zeroStreak;
+      gmSet('graphqlZeroStreak', gqlHealth.zeroStreak);
+      if (gqlHealth.warn) log('graphql health:', gqlHealth.warning);
     }
     // Chunk rotation (AH-2168): on a configured chunk page, the refresh
     // interval moves to the NEXT chunk in priority order instead of
@@ -3274,7 +3689,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog } };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -3439,7 +3854,9 @@
       var warnings = buildPanelWarnings({
         stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
         captureWarning: captureHealthWarning(state.zeroCaptureStreak),
+        graphqlWarning: graphqlHealthWarning(state.graphqlZeroStreak),
         backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
+        deadScrollWarning: deadScrollWarning(state.backfillDeadStreak),
         unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
         updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion),
         timerStallWarning: describeTimerStallWarning({

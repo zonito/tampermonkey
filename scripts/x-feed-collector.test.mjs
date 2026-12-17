@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.10, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.10/);
+test('header: search pages only, v0.3.11, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.11/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.10(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.9(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.7(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.6/);
@@ -229,7 +230,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.10');
+  assert.equal(payload.version, '0.3.11');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -368,8 +369,20 @@ test('interception patches the page window via unsafeWindow, not the sandbox', (
   assert.match(src, /typeof unsafeWindow !== 'undefined'/);
   assert.match(src, /host\.fetch\s*=/);
   assert.match(src, /host\.XMLHttpRequest/);
-  assert.doesNotMatch(src, /window\.fetch\s*=/);
   assert.doesNotMatch(src, /XMLHttpRequest\.prototype\.(open|send)\s*=/);
+});
+
+test('AH-2324 wiring: page-realm hook first, direct patch as fallback', () => {
+  // A document-start script element executes in the page realm before
+  // X's bundle can capture the native fetch; its flag proves it ran.
+  // The direct unsafeWindow patch stays as the CSP fallback, and
+  // tweet-level dedupe makes any double delivery harmless.
+  assert.match(src, /function installPageRealmHook\(host\)/);
+  assert.match(src, /document\.createElement\('script'\)/);
+  assert.match(src, /__xfcPageHooked/);
+  assert.match(src, /addEventListener\('xfc-graphql'/);
+  assert.match(src, /if \(installPageRealmHook\(host\)\) \{ host\.__xfcHooked = true; return; \}/);
+  assert.match(src, /handleTimelineText\(detail\.text\)/);
 });
 
 // --- Auto-refresh (v0.2.0, rotation AH-2168): synthetic timestamps only, no browser. ---
@@ -881,11 +894,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.10');
+  assert.equal(P.SCRIPT_VERSION, '0.3.11');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.10', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.10');
+  assert.equal(P.formatVersionLabel(), 'v0.3.11', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.11');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -976,7 +989,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.10');
+  assert.equal(P.parseScriptVersion(src), '0.3.11');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1544,8 +1557,12 @@ test('AH-2301: boundary helpers — reach test, advance choice, sanitize and rec
   // With a boundary set, snapshot membership alone does not close.
   assert.equal(P.idsReachBoundary([{ id: '1500' }], '1000', ['1500', '1049']), false, 'seen id above the boundary is not a close');
   assert.equal(P.idsReachBoundary([{ id: '1000' }], '1000', []), true, 'the boundary id itself closes');
-  assert.equal(P.idsReachBoundary([{ id: '999' }], '1000', []), true, 'below the boundary closes');
+  // AH-2324: one segment must STRADDLE the boundary. A segment lying
+  // wholly below it (a stray deep id) no longer closes anything.
+  assert.equal(P.idsReachBoundary([{ id: '999' }], '1000', []), false, 'below-only segment does not close (AH-2324)');
   assert.equal(P.idsReachBoundary([{ id: '1001' }], '1000', []), false);
+  assert.equal(P.idsReachBoundary([{ id: '1005' }, { id: '995' }], '1000', []), true, 'segment straddling the boundary closes');
+  assert.equal(P.idsReachBoundary([{ id: '1005' }, { id: '42' }], '1000', []), true, 'straddle is local to the segment; connection is batchClosesGap’s job');
   // Legacy fallback: no boundary -> snapshot-set test.
   assert.equal(P.idsReachBoundary([{ id: '1049' }], null, ['1049']), true, 'legacy state keeps the v0.3.7 test');
   assert.equal(P.idsReachBoundary([{ id: '1049' }], '', ['1049']), true);
@@ -1554,8 +1571,10 @@ test('AH-2301: boundary helpers — reach test, advance choice, sanitize and rec
   assert.equal(P.boundaryOnGapClosed('1000', ['1005', '1000', '995', '42'], ['1000']), '1000', 'stray ancient ids never win past the crossing');
   assert.equal(P.boundaryOnGapClosed('1000', ['1005', '999', '990'], []), '999');
   assert.equal(P.boundaryOnGapClosed('1000', ['1005'], []), '1000', 'no trigger keeps the previous boundary');
-  // Legacy advance: smallest snapshot id in the closing batch.
+  // Legacy advance (AH-2324): segment bottom of the closing batch,
+  // which is contiguous down to its bottom by construction.
   assert.equal(P.boundaryOnGapClosed(null, ['1050', '1040', '1030'], ['1040', '1030', '900']), '1030');
+  assert.equal(P.boundaryOnGapClosed(null, ['1050', '1040', '1030', '1020'], ['1040', '1030']), '1020', 'legacy boundary takes the segment bottom, not the smallest snapshot id above a possible hole');
   assert.equal(P.boundaryOnGapClosed(null, ['1050'], ['900']), null, 'no snapshot trigger: still no boundary');
   // Sanitize + record.
   const entry = P.sanitizeChunkVisitEntry('K', { seenIds: ['3', '2'], boundaryId: '2' });
@@ -1576,8 +1595,8 @@ test('AH-2289 wiring: snapshot seeding, scroll steps reuse capture paths, gates,
   // Snapshot frozen from GM storage and seeded into the dedupe set.
   assert.match(src, /gmGet\('chunkVisitState', \{\}\)/);
   assert.match(src, /sanitizeChunkVisitState\(gmGet\('chunkVisitState', \{\}\)\)/);
-  assert.match(src, /state\.seen\.add\(entry\.seenIds\[i\]\)/, 'snapshot ids seed the dedupe set so boundary tweets are not re-sent');
-  assert.match(src, /idsReachBoundary\(tweets, bf\.boundaryId, bf\.snapshot\)/, 'ingest checks incoming batches against the persisted boundary (AH-2301)');
+  assert.match(src, /state\.seen\.add\(frozenIds\[i\]\)/, 'snapshot ids seed the dedupe set so boundary tweets are not re-sent');
+  assert.match(src, /batchClosesGap\(tweets, bf\.boundaryId, bf\.snapshot, bf\.coveredIds, bf\.snapshotNewestId\)/, 'ingest checks incoming batches against the persisted boundary with the covered chain (AH-2301 + AH-2324)');
   assert.match(src, /bf\.newCount \+= fresh\.length/, 'scroll-caused fresh tweets count against the cap');
   assert.match(src, /boundaryOnGapClosed\(bf\.boundaryId, bf\.closingIds, bf\.snapshot\)/, 'only a gap-closed finish advances the boundary (AH-2301)');
   assert.match(src, /boundaryHit: bf\.gapHit/, 'tick decision uses the boundary hit');
@@ -1746,4 +1765,219 @@ test('AH-2317: runtime wiring — tick stamp persisted, gate/gap/stopped/catch-u
   assert.match(src, /state\.timerDiagLog = sanitizeTimerDiagLog\(gmGet\('timerDiagLog', \[\]\)\)/, 'diagnostics restored across reloads');
   // Backfill no-scroll behaviour untouched by AH-2317.
   assert.match(src, /initialGapClosed/, 'backfill gap-close path still present');
+});
+
+// --- Gap-closed verdict hardening (AH-2324, v0.3.11): synthetic only. ---
+// The 17 Dec evening: panel claimed "0 new, gap closed" with no
+// scrolling while the server showed 515-590s capture gaps on both
+// chunks. Root cause pinned here: DOM capture emitted one tweet per
+// /status/ LINK, so a quote-card link to an ancient tweet inside a
+// fresh first page satisfied the any-id-at-or-below-boundary test and
+// sealed the hole below the page on every visit.
+
+test('AH-2324: primary status link — quote-card links never become the cell tweet', () => {
+  function link(href, hasTime) {
+    return {
+      getAttribute: (k) => (k === 'href' ? href : null),
+      href,
+      querySelector: (sel) => (sel === 'time' && hasTime ? { getAttribute: () => null, textContent: '2m' } : null)
+    };
+  }
+  const primary = link('/alice/status/2133666000000002000', true);
+  const quote = link('/bob/status/2132000000000000100', false);
+  const cell = {
+    querySelectorAll: (sel) => (sel === 'a[href*="/status/"]' ? [quote, primary] : []),
+    querySelector: () => null
+  };
+  assert.deepEqual(P.primaryStatusRef(cell), { handle: 'alice', id: '2133666000000002000' },
+    'timestamp link wins even when the quote link comes first in the cell');
+  const noTimeCell = {
+    querySelectorAll: (sel) => (sel === 'a[href*="/status/"]' ? [quote, link('/alice/status/2133666000000002000', false)] : []),
+    querySelector: () => null
+  };
+  const noTimeLinks = {
+    querySelectorAll: () => [link('/bob/status/2132000000000000100', false)],
+    querySelector: () => null
+  };
+  assert.deepEqual(P.primaryStatusRef(noTimeLinks), { handle: 'bob', id: '2132000000000000100' },
+    'without a timestamp link the first status link stands (legacy fallback)');
+  assert.equal(P.primaryStatusRef({ querySelectorAll: () => [], querySelector: () => null }), null, 'no status links means no tweet');
+  assert.equal(P.primaryStatusRef(null), null);
+  assert.equal(P.primaryStatusRef(noTimeCell).handle, 'bob', 'cell whose links carry no time anywhere falls back to first link');
+});
+
+test('AH-2324: batchClosesGap — straddle plus connection, never a stray deep id', () => {
+  const snapshot = ['2000', '1500', '1400'];
+  // First-batch (initial capture) straddle closes without scrolling.
+  assert.equal(P.batchClosesGap([{ id: '2100' }, { id: '1000' }], '1000', snapshot, [], '2000'), true);
+  // Fresh page wholly above the boundary: open hole below, no close.
+  assert.equal(P.batchClosesGap([{ id: '2100' }, { id: '1990' }], '1000', snapshot, [], '2000'), false);
+  // Below-only segment (stray deep id) never closes.
+  assert.equal(P.batchClosesGap([{ id: '999' }], '1000', snapshot, [], '2000'), false);
+  // Quote-contaminated raw batch WOULD straddle locally; connection
+  // rules are what stop later deep batches sealing from below.
+  assert.equal(P.batchClosesGap([{ id: '1100' }, { id: '900' }], '1000', snapshot, ['2100', '2090'], '2000'), false,
+    'disconnected deep straddle without an anchor does not close');
+  // Shared id with this visit's covered chain connects the segment.
+  assert.equal(P.batchClosesGap([{ id: '2090' }, { id: '995' }], '1000', snapshot, ['2100', '2090'], '2000'), true);
+  // Interval overlap with the covered chain connects too.
+  assert.equal(P.batchClosesGap([{ id: '2050' }, { id: '995' }], '1000', snapshot, ['2100', '2040'], '2000'), true);
+  // Boundary anchor: segment contains the boundary id itself.
+  assert.equal(P.batchClosesGap([{ id: '1100' }, { id: '1000' }, { id: '900' }], '1000', snapshot, ['2100', '2090'], '2000'), true);
+  // Previous-segment anchor: snapshot id inside [boundary, prev newest].
+  assert.equal(P.batchClosesGap([{ id: '1500' }, { id: '900' }], '1000', snapshot, ['2100', '2090'], '2000'), true);
+  // Snapshot id ABOVE the previous newest is not an anchor (future id).
+  assert.equal(P.batchHasPrevAnchor([{ id: '2500' }], '1000', ['2500'], '2000'), false);
+  // Legacy state: connected snapshot overlap closes; fresh-only does not.
+  assert.equal(P.batchClosesGap([{ id: '2100' }, { id: '2000' }], null, snapshot, [], '2000'), true);
+  assert.equal(P.batchClosesGap([{ id: '2100' }, { id: '2090' }], null, snapshot, [], '2000'), false);
+  assert.equal(P.batchClosesGap([{ id: '1600' }, { id: '1500' }], null, snapshot, ['2100', '2090'], '2000'), false,
+    'legacy deep overlap disconnected from this visit’s chain does not close');
+  assert.equal(P.batchClosesGap([], '1000', snapshot, [], '2000'), false, 'empty batch never closes');
+  // Anchors, directly.
+  assert.equal(P.batchHasPrevAnchor([{ id: '1000' }], '1000', [], '2000'), true, 'boundary id anchors even when evicted from the snapshot window');
+  assert.equal(P.batchHasPrevAnchor([{ id: '999' }], '1000', ['999'], '2000'), false, 'snapshot id below the boundary is older coverage, not the anchor segment');
+});
+
+test('AH-2324 controlled hole: quote-cleaned initial page scrolls and digs to the boundary', () => {
+  // Evening replay with fake ids: previous segment 1000..1049 covered,
+  // boundary 1000. Tweets 1050..1180 were posted during the other
+  // chunk’s slot (the hole); the returning first page shows only
+  // 1181..1200 (plus, in raw DOM form, a quote link to ancient id 42).
+  function rangeDesc(hi, lo) {
+    const out = [];
+    for (let id = hi; id >= lo; id--) out.push(String(id));
+    return out;
+  }
+  const snapshot = new Set(rangeDesc(1049, 1000));
+  const boundaryId = '1000';
+  const prevNewest = '1049';
+  const rawDomBatch = [{ id: '1200' }, { id: '42' }, { id: '1199' }];
+  // Pre-fix rule evidence: any-id-at-or-below fired on the quote id.
+  assert.equal(rawDomBatch.some((t) => P.compareTweetIds(t.id, boundaryId) <= 0), true,
+    'old any-id rule closes on the quote id alone: the evening bug');
+  // Post-fix extraction emits primary links only; the verdict sees
+  // the genuine fresh segment, which sits wholly above the hole.
+  const covered = new Set();
+  const seen = new Set(snapshot);
+  const initial = rangeDesc(1200, 1181).map((id) => ({ id }));
+  assert.equal(P.batchClosesGap(initial, boundaryId, snapshot, covered, prevNewest), false,
+    'cleaned initial page above the hole must not claim gap closed');
+  initial.forEach((t) => covered.add(t.id));
+  const captured = P.dedupeNew(initial, seen).map((t) => t.id);
+  assert.equal(captured.length, 20, 'initial page captures the fresh tweets');
+  // The dig: 20-tweet pages newest-first (scroll steps), verdict per
+  // batch with the covered chain, exactly the browser loop’s shape.
+  const stream = [...rangeDesc(1200, 1181), ...rangeDesc(1180, 1000)];
+  let idx = 20;
+  let steps = 0;
+  let outcome = null;
+  let closingIds = null;
+  while (!outcome && idx < stream.length) {
+    const batch = stream.slice(idx, idx + 20).map((id) => ({ id }));
+    idx += batch.length;
+    steps += 1;
+    const hit = P.batchClosesGap(batch, boundaryId, snapshot, covered, prevNewest);
+    batch.forEach((t) => covered.add(t.id));
+    if (hit) { closingIds = P.tweetIdsOf(batch); outcome = 'gap-closed'; }
+    captured.push(...P.dedupeNew(batch, seen).map((t) => t.id));
+  }
+  assert.equal(outcome, 'gap-closed', 'the dig reaches the boundary');
+  assert.ok(steps > 0, 'backfill actually scrolled (' + steps + ' steps)');
+  assert.ok(captured.includes('1050'), 'hole tweets are captured on the dig, not sealed');
+  assert.ok(!captured.includes('42'), 'the ancient quote id is never captured as a tweet');
+  assert.equal(P.boundaryOnGapClosed(boundaryId, closingIds, snapshot), '1000', 'boundary advances only on the proven close');
+});
+
+test('AH-2324: regroup prune drops state for ticker sets that no longer exist', () => {
+  let m = P.upsertChunkSeenIds({}, 'AAAA+BBBB+STX', ['100', '101'], 1765870000000, '$AAAA OR $BBBB OR $STX');
+  m = P.upsertChunkSeenIds(m, 'CCCC+DDDD', ['200'], 1765870000000, '$CCCC OR $DDDD');
+  const after = P.pruneChunkVisitStateForChunks(m, ['$AAAA OR $BBBB', '$CCCC OR $DDDD OR $STX']);
+  assert.deepEqual(Object.keys(after), [],
+    'STX moving chunks orphans BOTH old entries; recomposed chunks start fresh on their next freeze');
+  const kept = P.pruneChunkVisitStateForChunks(m, ['$bbbb or $aaaa or $stx', '$CCCC OR $DDDD']);
+  assert.deepEqual(Object.keys(kept).sort(), ['AAAA+BBBB+STX', 'CCCC+DDDD'],
+    'unchanged ticker sets keep their state, normalization included');
+  assert.deepEqual(kept['AAAA+BBBB+STX'].seenIds, ['100', '101']);
+  assert.deepEqual(P.pruneChunkVisitStateForChunks(null, ['$AAAA']), {});
+});
+
+test('AH-2324: dead-scroll health — shortcut without anchor and motionless scrolling warn', () => {
+  // Shortcut pattern: fresh tweets arrived, gap claimed closed with
+  // zero scroll steps and no boundary anchor. Twice warns.
+  let d1 = P.evaluateDeadScrollHealth({ deadStreak: 0, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0, closeAnchored: false, initialFreshCount: 9, hadSnapshot: true });
+  assert.deepEqual(d1, { deadStreak: 1, warn: false, warning: '' });
+  let d2 = P.evaluateDeadScrollHealth({ deadStreak: d1.deadStreak, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0, closeAnchored: false, initialFreshCount: 4, hadSnapshot: true });
+  assert.equal(d2.warn, true);
+  assert.equal(d2.warning, 'Backfill scroll never engaged in 2 visits, check X layout change');
+  // Anchored shortcut (initial segment touched previous coverage) is genuine.
+  assert.deepEqual(P.evaluateDeadScrollHealth({ deadStreak: 3, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0, closeAnchored: true, initialFreshCount: 9, hadSnapshot: true }),
+    { deadStreak: 0, warn: false, warning: '' }, 'anchored close resets');
+  // Quiet chunk: no fresh tweets arrived, nothing to dig for.
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 2, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0, closeAnchored: false, initialFreshCount: 0, hadSnapshot: true }).deadStreak, 0,
+    'no fresh tweets means the shortcut had nothing to miss');
+  // Scrolled but the timeline never moved: dead path even with captures.
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 0, outcome: 'no-more', stepsDone: 12, scrollMovedSteps: 0, closeAnchored: false, initialFreshCount: 0, hadSnapshot: true }).deadStreak, 1);
+  // Scrolling that moved the timeline resets, whatever the outcome.
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 2, outcome: 'capped-time', stepsDone: 12, scrollMovedSteps: 9, closeAnchored: false, initialFreshCount: 0, hadSnapshot: true }).deadStreak, 0);
+  // Paused, snapshot-less and aborted visits prove nothing.
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 2, outcome: 'no-more', stepsDone: 12, scrollMovedSteps: 0, hadSnapshot: true, paused: true }).deadStreak, 2);
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 2, outcome: 'no-more', stepsDone: 12, scrollMovedSteps: 0, hadSnapshot: false }).deadStreak, 2);
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 2, outcome: 'aborted-user', stepsDone: 3, scrollMovedSteps: 0, hadSnapshot: true }).deadStreak, 2);
+  assert.equal(P.deadScrollWarning(1), '');
+  assert.equal(P.deadScrollWarning(3), 'Backfill scroll never engaged in 3 visits, check X layout change');
+  // Panel label while running with a motionless scroll.
+  assert.equal(P.formatBackfillLabel({ status: 'running', newCount: 0, scrollDead: true }), '0 new, scroll not moving');
+  assert.equal(P.formatBackfillLabel({ status: 'running', newCount: 3 }), '3 new, scrolling');
+});
+
+test('AH-2324: GraphQL health — DOM carrying every load warns, any GraphQL tweet resets', () => {
+  let g1 = P.evaluateGraphqlHealth({ zeroStreak: 0, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 9, paused: false });
+  assert.deepEqual(g1, { zeroStreak: 1, warn: false, warning: '' });
+  let g2 = P.evaluateGraphqlHealth({ zeroStreak: g1.zeroStreak, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 12, paused: false });
+  assert.equal(g2.warn, true);
+  assert.match(g2.warning, /GraphQL capture delivered nothing in 2 refreshes while DOM capture worked/);
+  assert.deepEqual(P.evaluateGraphqlHealth({ zeroStreak: 4, graphqlTweetsThisLoad: 20, domCapturedThisLoad: 9 }),
+    { zeroStreak: 0, warn: false, warning: '' }, 'parsed tweets reset even when DOM won the dedupe race');
+  assert.equal(P.evaluateGraphqlHealth({ zeroStreak: 3, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 0 }).zeroStreak, 3,
+    'a load with no captures at all proves nothing either way and keeps the streak');
+  assert.equal(P.evaluateGraphqlHealth({ zeroStreak: 2, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 9, paused: true }).zeroStreak, 2);
+  assert.equal(P.graphqlHealthWarning(1), '');
+  // Panel assembly: graphql after capture, dead-scroll after backfill.
+  assert.deepEqual(P.buildPanelWarnings({
+    deadScrollWarning: 'Backfill scroll never engaged in 2 visits, check X layout change',
+    backfillWarning: 'Backfill found no new tweets in 2 visits, check X layout change',
+    graphqlWarning: 'GraphQL capture delivered nothing in 2 refreshes while DOM capture worked — backfill only sees the rendered viewport, check X GraphQL shape change',
+    captureWarning: 'No captures in 2 refreshes, check X layout change'
+  }), [
+    'No captures in 2 refreshes, check X layout change',
+    'GraphQL capture delivered nothing in 2 refreshes while DOM capture worked — backfill only sees the rendered viewport, check X GraphQL shape change',
+    'Backfill found no new tweets in 2 visits, check X layout change',
+    'Backfill scroll never engaged in 2 visits, check X layout change'
+  ]);
+});
+
+test('AH-2324 wiring: verdict chain, movement proof, prune, counters, export', () => {
+  assert.match(src, /bf\.coveredIds\.add\(batchIds\[bi\]\)/, 'every batch joins the covered chain');
+  assert.match(src, /batchHasPrevAnchor\(tweets, bf\.boundaryId, bf\.snapshot, bf\.snapshotNewestId\)/, 'closing batch records its anchor');
+  assert.match(src, /primaryStatusRef\(containers\[k\]\)/, 'DOM scan emits one primary tweet per cell');
+  assert.match(src, /posAfter !== posBefore/, 'scroll steps prove movement');
+  assert.match(src, /bf\.scrollMovedSteps = \(bf\.scrollMovedSteps \|\| 0\) \+ 1/);
+  assert.match(src, /pruneChunkVisitStateForChunks\(state\.chunkVisitState, settings\.queries\)/, 'regroup purges orphaned chunk state');
+  assert.match(src, /evaluateDeadScrollHealth\(\{/);
+  assert.match(src, /evaluateGraphqlHealth\(\{/);
+  assert.match(src, /state\.graphqlStats\.tweets \+= parsed\.tweets\.length/, 'GraphQL delivery counted pre-dedupe');
+  assert.match(src, /state\.capturedBySource\[source\] \+= fresh\.length/, 'per-source capture mix counted');
+  assert.match(src, /graphqlDiagnostics: \{ responses: state\.graphqlStats\.responses/, 'Download JSON exports GraphQL evidence');
+  assert.match(src, /backfillDiagnostics: \{ zeroStreak:/, 'Download JSON exports backfill evidence');
+  assert.match(src, /deadScrollWarning: deadScrollWarning\(state\.backfillDeadStreak\)/, 'panel shows the dead-scroll warning');
+  assert.match(src, /graphqlWarning: graphqlHealthWarning\(state\.graphqlZeroStreak\)/, 'panel shows the GraphQL warning');
+  assert.match(src, /capturedThisLoadIds\.has\(entry\.seenIds\[fi\]\)/, 'snapshot freeze excludes this load’s captures');
+  // Visibility re-run keeps the frozen snapshot (no re-freeze).
+  const restartStart = src.indexOf('function restartBackfillOnVisible()');
+  const restartEnd = src.indexOf('// ================= AUTO-REFRESH =================');
+  assert.ok(restartStart >= 0 && restartEnd > restartStart, 'visible restart present');
+  const restartSrc = src.slice(restartStart, restartEnd);
+  assert.doesNotMatch(restartSrc, /snapshotReady = false/, 'visible re-run must not re-freeze the snapshot');
+  assert.doesNotMatch(restartSrc, /ensureBackfillSnapshot\(\);/, 'visible re-run reuses the frozen snapshot');
 });

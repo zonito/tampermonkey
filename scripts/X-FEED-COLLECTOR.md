@@ -117,6 +117,24 @@ explicitly not in this script.
   making the tab visible again re-runs an unclosed backfill (hidden
   timers are throttled to ~1/min and X does not paginate hidden).
   Varuna's search-feed status flags dense-surrounded capture holes.
+- Scroll-backfill verdict hardening (v0.3.11, AH-2324): on 17 Dec
+  evening the panel claimed `0 new, gap closed` with no scrolling
+  while Varuna status showed 515-590s capture gaps on both chunks.
+  Root cause: DOM capture emitted one tweet per `/status/` link, so
+  a quote-card link to an ancient tweet inside a fresh first page
+  satisfied the boundary test and sealed the hole below the page.
+  DOM capture now emits only each cell's primary (timestamp) link;
+  a batch closes the gap only when one connected timeline segment
+  straddles the persisted boundary (legacy state: connected
+  snapshot overlap, boundary set to the segment bottom); the
+  visibility re-run keeps the frozen snapshot instead of
+  re-freezing this load's captures; a server regroup purges
+  per-chunk state for ticker sets that no longer exist; a scroll
+  path that never engages (shortcut close without a boundary
+  anchor while fresh tweets arrived, or scrolling that never moves
+  the timeline) warns in the panel; GraphQL delivery is counted
+  per load with a DOM-only warning, and interception injects a
+  page-realm hook at document-start (direct patch as fallback).
 - Source-side search filters (v0.3.9, AH-2302): every search URL the
   collector builds now appends ` -filter:replies -filter:retweets
   lang:en` to the chunk query (keeping `&f=live`), so replies, reposts
@@ -351,9 +369,10 @@ Behaviour:
     (wheel/touch/scroll keys), the run aborts at once and their
     position is kept. A quiet chunk whose first viewport already
     reaches seen tweets never scrolls at all.
-  - Stop conditions, whichever first: a captured id reaches the
-    persisted boundary (`gap closed` — legacy state without a
-    boundary falls back to the first snapshot id); 250 newly
+  - Stop conditions, whichever first: a connected captured segment
+    straddles the persisted boundary (`gap closed` — legacy state
+    without a boundary falls back to a connected snapshot overlap
+    and takes the segment bottom as its first boundary); 250 newly
     captured tweets (`capped at 250 new`); 60s of active scrolling
     (`time cap (60s)` — timer-throttle gaps count at most 3s per
     step, so a hidden tab's ~1/min timers do not burn the budget);
@@ -378,6 +397,24 @@ Behaviour:
     `backfill start:` / `backfill done:` with the same text. An SPA
     navigation onto a different chunk re-freezes the snapshot and
     backfills that chunk like a fresh load.
+  - Dead-scroll and GraphQL health (v0.3.11, AH-2324): a visit that
+    closes the gap without scrolling, without touching the previous
+    visit's segment (no boundary anchor) while fresh tweets arrived
+    in the initial capture, or one whose scroll steps never move
+    the timeline, increments a persisted dead-scroll streak; at 2
+    the warning box shows `Backfill scroll never engaged in 2
+    visits, check X layout change`. Anchored shortcut closes,
+    scrolling that demonstrably moves the timeline, quiet chunks
+    with no fresh tweets, aborts and paused sessions reset or
+    leave the streak untouched. Separately, a load carried entirely
+    by DOM captures while the GraphQL interceptor parsed zero
+    tweets increments a GraphQL streak; at 2 the box shows
+    `GraphQL capture delivered nothing in 2 refreshes while DOM
+    capture worked — backfill only sees the rendered viewport,
+    check X GraphQL shape change`. Download JSON exports both
+    streaks plus per-load GraphQL response/tweet counts and the
+    captured-by-source mix (`graphqlDiagnostics`,
+    `backfillDiagnostics`).
   - Backfill health (AH-2288 pattern): a visit that scrolled with a
     snapshot present, found 0 new tweets and never closed the gap
     increments a persisted streak; at 2 the warning box shows
@@ -456,7 +493,18 @@ Manual test (Zonito, with Varuna running):
    the row reads `stopped (you scrolled)` and the page stays where
    you put it. Two visits that scroll yet find nothing new surface
    `Backfill found no new tweets in 2 visits, check X layout
-   change` in the amber box.
+   change` in the amber box. v0.3.11 controlled-hole check
+   (AH-2324): with a hole open below the first page (Varuna status
+   showing a capture gap), the returning visit must visibly scroll
+   (`N new, scrolling`, then `N new, gap closed` with N including
+   the hole tweets), captured ids must include tweets from below
+   the first viewport, and the server gap must not reappear on the
+   next visible-tab cycles. A visit that still reads `0 new, gap
+   closed` without scrolling while status shows gaps is the bug
+   pattern — Download JSON (`graphqlDiagnostics`,
+   `backfillDiagnostics`, tweet sources) is the evidence to send
+   back, and the panel should warn `Backfill scroll never engaged`
+   or the GraphQL DOM-only warning within two visits.
 
 ## Collector
 
