@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -113,8 +113,9 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.14, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.14/);
+test('header: search pages only, v0.3.15, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.15/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.14(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.13(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.12(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.11(\s|$)/);
@@ -129,6 +130,7 @@ test('header: search pages only, v0.3.14, GM grants, no secrets', () => {
   assert.match(src, /@grant\s+GM_xmlhttpRequest/);
   assert.match(src, /@grant\s+GM_setValue/);
   assert.match(src, /@grant\s+GM_getValue/);
+  assert.match(src, /@grant\s+GM_addElement/);
   assert.equal(P.DEFAULT_COLLECTOR_URL, 'http://127.0.0.1:8400/v1/vendors/x/search-feed');
   assert.match(src, /@connect\s+localhost/);
   assert.deepEqual(P.DEFAULT_QUERIES, ['$CBRS OR $NBIS']);
@@ -233,7 +235,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.14');
+  assert.equal(payload.version, '0.3.15');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -378,13 +380,16 @@ test('interception patches the page window via unsafeWindow, not the sandbox', (
 test('AH-2324 wiring: page-realm hook first, direct patch as fallback', () => {
   // A document-start script element executes in the page realm before
   // X's bundle can capture the native fetch; its flag proves it ran.
-  // The direct unsafeWindow patch stays as the CSP fallback, and
+  // The direct unsafeWindow patch stays as the fallback, and
   // tweet-level dedupe makes any double delivery harmless.
+  // AH-2332: delivery is GM_addElement first (CSP-exempt), inline
+  // nonce script second — see the behavioural AH-2332 tests below.
   assert.match(src, /function installPageRealmHook\(host\)/);
   assert.match(src, /document\.createElement\('script'\)/);
   assert.match(src, /__xfcPageHooked/);
   assert.match(src, /addEventListener\('xfc-graphql'/);
-  assert.match(src, /if \(installPageRealmHook\(host\)\) \{ host\.__xfcHooked = true; return; \}/);
+  assert.match(src, /if \(installPageRealmHook\(host\)\) return;/);
+  assert.match(src, /installDirectPatch\(host\)/);
   assert.match(src, /handleTimelineText\(detail\.text\)/);
 });
 
@@ -897,11 +902,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.14');
+  assert.equal(P.SCRIPT_VERSION, '0.3.15');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.14', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.14');
+  assert.equal(P.formatVersionLabel(), 'v0.3.15', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.15');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -992,7 +997,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.14');
+  assert.equal(P.parseScriptVersion(src), '0.3.15');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1936,12 +1941,12 @@ test('AH-2324: dead-scroll health — shortcut without anchor and motionless scr
 
 test('AH-2324: GraphQL health — DOM carrying every load warns, any GraphQL tweet resets', () => {
   let g1 = P.evaluateGraphqlHealth({ zeroStreak: 0, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 9, paused: false });
-  assert.deepEqual(g1, { zeroStreak: 1, warn: false, warning: '' });
+  assert.deepEqual(g1, { zeroStreak: 1, warn: false, warning: '', stage: 'interception' });
   let g2 = P.evaluateGraphqlHealth({ zeroStreak: g1.zeroStreak, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 12, paused: false });
   assert.equal(g2.warn, true);
   assert.match(g2.warning, /GraphQL capture delivered nothing in 2 refreshes while DOM capture worked/);
   assert.deepEqual(P.evaluateGraphqlHealth({ zeroStreak: 4, graphqlTweetsThisLoad: 20, domCapturedThisLoad: 9 }),
-    { zeroStreak: 0, warn: false, warning: '' }, 'parsed tweets reset even when DOM won the dedupe race');
+    { zeroStreak: 0, warn: false, warning: '', stage: '' }, 'parsed tweets reset even when DOM won the dedupe race');
   assert.equal(P.evaluateGraphqlHealth({ zeroStreak: 3, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 0 }).zeroStreak, 3,
     'a load with no captures at all proves nothing either way and keeps the streak');
   assert.equal(P.evaluateGraphqlHealth({ zeroStreak: 2, graphqlTweetsThisLoad: 0, domCapturedThisLoad: 9, paused: true }).zeroStreak, 2);
@@ -1974,7 +1979,7 @@ test('AH-2324 wiring: verdict chain, movement proof, prune, counters, export', (
   assert.match(src, /graphqlDiagnostics: \{ responses: state\.graphqlStats\.responses/, 'Download JSON exports GraphQL evidence');
   assert.match(src, /backfillDiagnostics: \{ zeroStreak:/, 'Download JSON exports backfill evidence');
   assert.match(src, /deadScrollWarning: deadScrollWarning\(state\.backfillDeadStreak\)/, 'panel shows the dead-scroll warning');
-  assert.match(src, /graphqlWarning: graphqlHealthWarning\(state\.graphqlZeroStreak\)/, 'panel shows the GraphQL warning');
+  assert.match(src, /graphqlWarning: graphqlHealthWarning\(state\.graphqlZeroStreak, state\.graphqlStage\)/, 'panel shows the GraphQL warning with its dead stage');
   assert.match(src, /capturedThisLoadIds\.has\(entry\.seenIds\[fi\]\)/, 'snapshot freeze excludes this load’s captures');
   // Visibility re-run keeps the frozen snapshot (no re-freeze).
   const restartStart = src.indexOf('function restartBackfillOnVisible()');
@@ -2047,6 +2052,144 @@ test('AH-2328 wiring: per-cell DOM ingest, settle gate, late hook retry', () => 
   assert.match(src, /scheduleBackfillTick\(BACKFILL_SETTLE_POLL_MS\)/, 'settle polls on the short cadence');
   assert.match(src, /function retryPageRealmHook\(\)/, 'late hook retry present');
   assert.match(src, /retryPageRealmHook\(\);/, 'init retries the page hook once the DOM exists');
+});
+
+// --- GraphQL interception restore (AH-2332, v0.3.15): synthetic only. ---
+// Live replay (18 Dec 2026 console log): x.com CSP blocked the inline
+// page-realm <script> ("Executing inline script violates CSP … blocked"),
+// so interception — stage (a) — never installed and every load since
+// v0.3.9 captured DOM-only. These tests simulate that CSP: a plain
+// inline script inserted via document.createElement NEVER executes,
+// while GM_addElement (Tampermonkey's privileged, CSP-exempt insert)
+// executes in the fake page realm. The old installer fails here; the
+// restored one captures a current-shape SearchByRawQuery response.
+
+test('AH-2332: failure stage naming — interception, parsing, delivery, healthy', () => {
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 0, hookInstalled: false }), 'interception',
+    'hook never installed (CSP-blocked) names interception');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 0, hookInstalled: true, requestsThisLoad: 0 }), 'interception',
+    'installed but saw nothing (bundle captured native fetch) names interception');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 3 }), 'parsing',
+    'responses reached the parser but yielded 0 tweets names parsing');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5, freshGraphqlThisLoad: 0 }), 'delivery',
+    'parsed but none fresh names delivery when the caller reports fresh');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5, freshGraphqlThisLoad: 2 }), '');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5 }), '', 'legacy parsed-only callers make no delivery claim');
+  assert.match(P.graphqlHealthWarning(3, 'interception'), /GraphQL capture delivered nothing in 3 refreshes while DOM capture worked — interception dead \(no GraphQL response reached the hook\)/);
+  assert.match(P.graphqlHealthWarning(3, 'parsing'), /parsing dead \(GraphQL responses arrived but yielded 0 tweets\).*check X GraphQL shape change$/);
+  assert.match(P.graphqlHealthWarning(3, 'delivery'), /delivery dead \(tweets parsed but none reached the queue\)/);
+  assert.match(P.graphqlHealthWarning(3), /check X GraphQL shape change$/, 'legacy single-arg warning keeps the v0.3.11 wording');
+  assert.equal(P.graphqlHealthWarning(1, 'parsing'), '');
+  const delivery = P.evaluateGraphqlHealth({ zeroStreak: 1, graphqlTweetsThisLoad: 4, freshGraphqlThisLoad: 0, responsesThisLoad: 2, domCapturedThisLoad: 3 });
+  assert.equal(delivery.zeroStreak, 2, 'parsed-but-not-fresh while DOM delivers increments');
+  assert.equal(delivery.stage, 'delivery');
+  assert.equal(delivery.warn, true);
+  assert.deepEqual(P.evaluateGraphqlHealth({ zeroStreak: 4, graphqlTweetsThisLoad: 4, freshGraphqlThisLoad: 1, domCapturedThisLoad: 3 }),
+    { zeroStreak: 0, warn: false, warning: '', stage: '' }, 'any fresh GraphQL tweet clears streak and stage');
+});
+
+test('AH-2332 wiring: GM_addElement first, nonce inline second, direct fallback, stage counters', () => {
+  assert.equal(typeof P.buildPageHookSource, 'function', 'page hook source is a testable pure builder');
+  const hookSrc = P.buildPageHookSource();
+  assert.match(hookSrc, /__xfcPageHooked/);
+  assert.match(hookSrc, /xfc-graphql-ready/);
+  assert.match(hookSrc, /window\.fetch = function/);
+  const slice = src.slice(src.indexOf('function installPageRealmHook(host)'), src.indexOf('function installInterceptors()'));
+  assert.ok(slice.includes("GM_addElement('script'"), 'installer uses GM_addElement');
+  assert.ok(slice.indexOf("GM_addElement('script'") < slice.indexOf("document.createElement('script')"),
+    'GM_addElement is attempted before any inline script (CSP-exempt first)');
+  assert.match(slice, /script\[nonce\]/, 'inline fallback carries the page nonce');
+  assert.match(src, /function installDirectPatch\(host\)/, 'direct unsafeWindow fallback extracted');
+  assert.match(src, /freshGraphqlThisLoad: state\.capturedBySource\.graphql/);
+  assert.match(src, /gmSet\('graphqlStage', state\.graphqlStage\)/);
+  assert.match(src, /hookInstalled: !!state\.graphqlStats\.hookInstalled/, 'Download JSON exports hook state');
+  assert.match(src, /requestsSeen: state\.graphqlStats\.requests/, 'Download JSON exports request count');
+});
+
+test('AH-2332: page hook installs via GM_addElement under CSP and captures a current-shape SearchByRawQuery response', async () => {
+  const iStart = src.indexOf('function installPageRealmHook(host)');
+  const iEnd = src.indexOf('function installInterceptors()');
+  assert.ok(iStart >= 0 && iEnd > iStart, 'installer present');
+  const installerSrc = src.slice(iStart, iEnd);
+  const listeners = {};
+  class FakeCustomEvent { constructor(type, opts) { this.type = type; this.detail = (opts && opts.detail) || null; } }
+  const searchBody = JSON.stringify(searchTimelineJson());
+  async function origFetch(input) {
+    const url = typeof input === 'string' ? input : ((input && input.href) || '');
+    return { ok: true, status: 200, url, clone() { return { text: async () => searchBody }; } };
+  }
+  const fakeWindow = {
+    fetch: origFetch,
+    XMLHttpRequest: class FakeXHR {},
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    dispatchEvent(ev) { (listeners[ev.type] || []).slice().forEach((fn) => fn(ev)); return true; }
+  };
+  const calls = [];
+  // CSP simulation: inline scripts appended via createElement never run.
+  const inertEl = () => ({ setAttribute() {}, remove() {}, textContent: '' });
+  const fakeDocument = {
+    documentElement: { appendChild() { calls.push('inline-append'); } },
+    head: { appendChild() { calls.push('inline-append'); } },
+    createElement(tag) { calls.push('inline-create:' + tag); return inertEl(); },
+    querySelector() { return null; }
+  };
+  function fakeGmAddElement(tag, attrs) {
+    calls.push('gm:' + tag);
+    // Privileged insert executes synchronously in the page realm.
+    new Function('window', 'CustomEvent', attrs.textContent)(fakeWindow, FakeCustomEvent);
+    return { remove() {} };
+  }
+  const received = [];
+  const fakeState = { graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '' } };
+  const install = new Function('log', 'handleTimelineText', 'document', 'GM_addElement', 'buildPageHookSource', 'state',
+    installerSrc + '\nreturn installPageRealmHook;')(
+      () => {}, (t) => received.push(t), fakeDocument, fakeGmAddElement, P.buildPageHookSource, fakeState);
+  const origBefore = fakeWindow.fetch;
+  assert.equal(install(fakeWindow), true, 'hook installs even though CSP blocks inline scripts (the live AH-2332 failure)');
+  assert.deepEqual(calls, ['gm:script'], 'GM_addElement path used; inline script never attempted');
+  assert.equal(fakeState.graphqlStats.hookInstalled, true);
+  assert.equal(fakeState.graphqlStats.hookMethod, 'gm_add_element');
+  assert.notEqual(fakeWindow.fetch, origBefore, 'hook wraps window.fetch');
+  await fakeWindow.fetch('https://x.com/i/api/graphql/SynthQueryId/SearchByRawQuery?variables=%7B%7D', { method: 'POST', body: '{"queryId":"SynthQueryId","variables":{}}' });
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(received.length, 1, 'one GraphQL response emitted to the sandbox listener');
+  assert.equal(fakeState.graphqlStats.requests, 1);
+  const parsed = P.parseTimelineJson(JSON.parse(received[0]), '$CBRS');
+  assert.ok(parsed.tweets.length >= 3, 'current-shape response yields tweets through interceptor + parser');
+  assert.ok(parsed.tweets.every((t) => t.source === 'graphql'));
+  assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000001'));
+  await fakeWindow.fetch('https://x.com/api/2/other.json', {});
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(received.length, 1, 'non-GraphQL fetch is not emitted');
+});
+
+test('AH-2332: direct unsafeWindow fallback wraps the search request and delivers parsed tweets', async () => {
+  const dStart = src.indexOf('function installDirectPatch(host)');
+  const dEnd = src.indexOf('function retryPageRealmHook()');
+  assert.ok(dStart >= 0 && dEnd > dStart, 'direct patch present');
+  const directSrc = src.slice(dStart, dEnd);
+  const searchBody = JSON.stringify(searchTimelineJson());
+  async function origFetch() {
+    return { ok: true, status: 200, clone() { return { text: async () => searchBody }; } };
+  }
+  const fakeHost = { fetch: origFetch, XMLHttpRequest: class FakeXHR {} };
+  const received = [];
+  const fakeState = { graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '' } };
+  const installDirect = new Function('log', 'handleTimelineText', 'handleTimelineJson', 'isSearchTimelineRequest', 'isGraphqlRequest', 'state',
+    directSrc + '\nreturn installDirectPatch;')(
+      () => {}, (t) => received.push(t), () => {}, P.isSearchTimelineRequest, P.isGraphqlRequest, fakeState);
+  installDirect(fakeHost);
+  assert.notEqual(fakeHost.fetch, origFetch, 'direct patch wraps host.fetch');
+  assert.equal(fakeState.graphqlStats.hookInstalled, true);
+  assert.equal(fakeState.graphqlStats.hookMethod, 'unsafeWindow');
+  await fakeHost.fetch('https://x.com/i/api/graphql/SynthQueryId/SearchByRawQuery', { method: 'POST', body: '{"queryId":"SynthQueryId","variables":{}}' });
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(received.length, 1, 'search GraphQL response delivered to the parser sink');
+  assert.equal(fakeState.graphqlStats.requests, 1, 'matched request counted for stage diagnosis');
+  const parsed = P.parseTimelineJson(JSON.parse(received[0]), '$CBRS');
+  assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000002'), 'direct path feeds real tweets to the parser');
 });
 
 // --- Dig reliability follow-up (AH-2328, v0.3.13): synthetic only. ---
