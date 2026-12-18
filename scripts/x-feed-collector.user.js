@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.21
+// @version      0.3.22
 // @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side. v0.3.19 (AH-2332 iteration 3): live v0.3.18 evidence (Varuna diagnostics 23:03 GMT: hook installed, 3-9 GraphQL requests/load, 0 parsed, search template never stored) proved the search first page never reaches the fetch hook at all — X's Nov 2026 x-web SSR delivers /search as an embedded Relay Result.Ok payload in the HTML, and the GM_addElement page hook can additionally lose the race against X's bundle capturing the native fetch. The direct unsafeWindow patch now installs FIRST (synchronous at document-start, before any page bundle can capture fetch), the page-realm hook is its fallback, the SSR payload is extracted from inline scripts and fed through the same parser (and its embedded SearchByRawQuery operation record seeds the cursor-dig template), the parser falls back to a bounded whole-payload instructions search when the data root moves, and GraphQL health staging now counts search-timeline responses separately from other GraphQL ops so interception vs parsing is diagnosed from operationsSeen/searchResponses counters in Download JSON and server-visible visit diagnostics.
 // v0.3.20 (AH-2332 iteration 4): live v0.3.19 evidence (search responses arrive, timelineFound set, still 0 tweets parsed on every load) proved the entry holder path — not the documented Relay fields — is where live entries differ from the fixtures, so extraction now falls back to a bounded field-signature search for the tweet object itself (any holder key or wrapper depth, quoted/retweet/module subtrees excluded) plus a whole-payload tweet-object net when instructions yield zero, normalize reads flat restId/full_text/user shapes too, and the first search response's key skeleton (describeSearchShape: data/instruction/entry/content/result/tweet keys) rides server-visible visit diagnostics and Download JSON so the next shape move self-diagnoses without a screenshot.
 // v0.3.21 (AH-2332 iteration 5): Zonito's 18 Dec 23:44 GMT console log on v0.3.20 proved the live failure was never a parser shape — api.x.com/graphql/.../SearchByRawQuery returned HTTP 429 (X rate limit) three times in one paste while the dig restart loop fired six times against it with the boundary unchanged, so the parser correctly yielded 0 tweets from 429 error payloads. The hook now carries HTTP status and the GraphQL errors field into diagnostics (visit diagnostics + Download JSON), the panel names rate-limiting as its own stage ahead of parsing, and reactions back off instead of hammering: the dig stops on 429 (scroll and cursor), in-visit restarts are capped, cursor pages are paced, rotation defers behind an exponential backoff gate, and the X "Something went wrong. Try reloading." error state is detected and recovered (Retry click, then reload) on the same backoff ladder instead of scrolling a dead timeline. The v0.3.20 structural tweet net and the AH-2328 dig code are otherwise unchanged; no new response shape is guessed.
+// v0.3.22 (AH-2328 iteration 6): dig-loop residuals after v0.3.21 — the 429 backoff ladder now persists its consecutive count across rotation reloads (per-load counting collapsed the ladder to the 15s rung per incident; reset only on a successful search-timeline response, never on DOM capture, which works through 429s), and cursor-dig failure retries are paced like successful pages instead of firing back-to-back. Hook/parser and dig mechanics otherwise unchanged.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -34,7 +35,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.21';
+  var SCRIPT_VERSION = '0.3.22';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -1319,6 +1320,20 @@
     return d > RATE_LIMIT_BACKOFF_CAP_MS ? RATE_LIMIT_BACKOFF_CAP_MS : Math.floor(d);
   }
 
+  // Ladder reset (AH-2332 v0.3.22): only a successful search-timeline
+  // response proves X accepts search GraphQL again — parser found the
+  // timeline, the response was not a rate-limit refusal, and HTTP was
+  // ok (or unknown: 0, the SSR/legacy no-status paths). DOM/fresh
+  // capture deliberately does NOT reset: DOM capture works through
+  // 429s (18 Dec console proof), so it proves nothing about the limit.
+  function rateLimitSuccessResetsBackoff(input) {
+    var o = input || {};
+    if (o.limited) return false;
+    if (!o.timelineFound) return false;
+    var st = Math.floor(Number(o.status)) || 0;
+    return st === 0 || (st >= 200 && st < 300);
+  }
+
   // Milliseconds to wait before the next self-issued cursor page so
   // replayed requests keep at least paceMs spacing (0 when already
   // spaced, or when nothing has been fetched yet this dig).
@@ -1563,7 +1578,10 @@
         rateLimitedAtISO: (function () {
           var at = Number(gql.rateLimitedAtMs);
           return at > 0 ? new Date(at).toISOString() : null;
-        })()
+        })(),
+        // Persisted consecutive-429 count (v0.3.22): the ladder rung
+        // across reloads, unlike the per-load rateLimited count above.
+        rateLimitConsecutive: Math.max(0, Math.floor(Number(gql.rateLimitConsecutive)) || 0)
       },
       timerDiagTail: tail
     };
@@ -3254,6 +3272,11 @@
     // this, the dig does not start/continue/restart and rotation
     // defers at the reload gate. Persisted across reloads below.
     rateLimitedUntilMs: null,
+    // Consecutive 429 count driving the backoff ladder (AH-2332
+    // v0.3.22): persisted across rotation reloads so the ladder
+    // escalates per incident, not per load; reset only on a
+    // successful search-timeline response (see noteRateLimitSignal).
+    rateLimitConsecutive: 0,
     // X error-state recovery attempts (persisted: a reload resets
     // memory but must not reset the backoff ladder).
     timelineErrorAttempts: 0,
@@ -3368,6 +3391,8 @@
     state.graphqlStage = (savedGqlStage === 'interception' || savedGqlStage === 'parsing' || savedGqlStage === 'delivery' || savedGqlStage === 'rate-limited') ? savedGqlStage : '';
     var savedRlUntil = Math.floor(Number(gmGet('rateLimitedUntilMs', 0))) || 0;
     state.rateLimitedUntilMs = savedRlUntil > Date.now() ? savedRlUntil : null;
+    var savedRlConsec = Math.floor(Number(gmGet('rateLimitConsecutive', 0))) || 0;
+    state.rateLimitConsecutive = savedRlConsec > 0 ? savedRlConsec : 0;
     var savedErrAttempts = Math.floor(Number(gmGet('timelineErrorAttempts', 0))) || 0;
     state.timelineErrorAttempts = savedErrAttempts > 0 ? savedErrAttempts : 0;
     var savedErrAt = Math.floor(Number(gmGet('timelineErrorLastAttemptAtMs', 0))) || 0;
@@ -3939,7 +3964,12 @@
     if (!limited) return false;
     state.graphqlStats.rateLimited += 1;
     state.graphqlStats.rateLimitedAtMs = Date.now();
-    var delay = rateLimitBackoffMs(state.graphqlStats.rateLimited);
+    // Ladder rung from the persisted consecutive count (v0.3.22),
+    // not the per-load hit count: rotation reloads every visit, so
+    // per-load counting collapsed the ladder to 15s per incident.
+    state.rateLimitConsecutive = (Math.floor(Number(state.rateLimitConsecutive)) || 0) + 1;
+    gmSet('rateLimitConsecutive', state.rateLimitConsecutive);
+    var delay = rateLimitBackoffMs(state.rateLimitConsecutive);
     var until = state.graphqlStats.rateLimitedAtMs + delay;
     if (!state.rateLimitedUntilMs || until > state.rateLimitedUntilMs) {
       state.rateLimitedUntilMs = until;
@@ -3958,11 +3988,23 @@
     return !!(state.rateLimitedUntilMs && Date.now() < state.rateLimitedUntilMs);
   }
 
+  // Successful search response (v0.3.22): clear the persisted ladder
+  // and horizon. The per-load rateLimited count stays as evidence.
+  function resetRateLimitBackoff() {
+    if (!state.rateLimitConsecutive && !state.rateLimitedUntilMs) return;
+    state.rateLimitConsecutive = 0;
+    state.rateLimitedUntilMs = null;
+    gmSet('rateLimitConsecutive', 0);
+    gmSet('rateLimitedUntilMs', 0);
+    log('graphql search succeeded; rate-limit backoff reset');
+  }
+
   function handleTimelineJson(json, sourceUrl, status) {
     // 429-class refusals are noted before parsing (AH-2332
     // v0.3.21): the parser correctly yields 0 tweets from them,
     // and the stage diagnosis must name rate-limiting, not parsing.
-    try { noteRateLimitSignal(status, json); } catch (e) { /* best-effort */ }
+    var limitedNow = false;
+    try { limitedNow = noteRateLimitSignal(status, json); } catch (e) { /* best-effort */ }
     var q = currentQuery();
     var parsed;
     try { parsed = parseTimelineJson(json, q); } catch (e) { log('parse error', e); return; }
@@ -3991,6 +4033,12 @@
         }
       } catch (e) { /* diagnostics are best-effort */ }
     }
+    // Rate-limit ladder reset (AH-2332 v0.3.22): a successful
+    // search-timeline response proves X accepts search GraphQL
+    // again, so the persisted consecutive count and horizon clear.
+    try {
+      if (rateLimitSuccessResetsBackoff({ limited: limitedNow, timelineFound: parsed.timelineFound, status: status })) resetRateLimitBackoff();
+    } catch (e) { /* best-effort */ }
     // AH-2328 v0.3.18: freshest bottom cursor feeds the cursor dig.
     if (parsed.bottomCursor) state.lastBottomCursor = parsed.bottomCursor;
     if (!parsed.tweets.length) { state.graphqlStats.empty += 1; return; }
@@ -4133,7 +4181,7 @@
         stopReason: bf.cursorStopReason,
         templateStored: !!state.searchRequestTemplate
       },
-      graphql: state.graphqlStats,
+      graphql: Object.assign({}, state.graphqlStats, { rateLimitConsecutive: state.rateLimitConsecutive || 0 }),
       capturedDom: state.capturedBySource ? state.capturedBySource.dom : 0,
       capturedGraphql: state.capturedBySource ? state.capturedBySource.graphql : 0
     });
@@ -4858,6 +4906,7 @@
     var pages = 0;
     var failures = 0;
     var lastFetchAtMs = 0;
+    var lastRespStatus = 0;
     var prevCursor = null;
     var cursor = state.lastBottomCursor || '';
     var host = pageWindow();
@@ -4923,6 +4972,7 @@
         return;
       }
       Promise.resolve(p).then(function (resp) {
+        lastRespStatus = resp ? (Math.floor(Number(resp.status)) || 0) : 0;
         // 429 stop (AH-2332 v0.3.21): note the signal and end the
         // dig at once — retrying into the limit (the old failures
         // budget loop) only deepens it. Null text marks "handled".
@@ -4945,12 +4995,22 @@
             cursor = parsed.bottomCursor;
           }
         } catch (e) { /* unparseable page: ingest below still counts it */ }
-        handleTimelineText(text);
+        // Url+status carried through (v0.3.22) so a successful cursor
+        // page also resets the rate-limit ladder like any search hit.
+        handleTimelineText(text, req.url, lastRespStatus);
         step();
       }).catch(function () {
         if (bf.cursorDigToken !== token) return;
         failures += 1;
         bf.cursorFailures = failures;
+        // Pacing (AH-2332 v0.3.22): failure retries keep the same
+        // spacing as successful pages — the error path is exactly
+        // where back-to-back requests deepen a limit.
+        var failPaceWait = cursorPacingDelayMs({ lastFetchAtMs: lastFetchAtMs, nowMs: Date.now() });
+        if (failPaceWait > 0) {
+          setTimeout(function () { if (alive()) step(); }, failPaceWait);
+          return;
+        }
         step();
       });
     };
@@ -5812,7 +5872,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus || null, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitedAtISO: state.graphqlStats.rateLimitedAtMs ? new Date(state.graphqlStats.rateLimitedAtMs).toISOString() : null, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus || null, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitedAtISO: state.graphqlStats.rateLimitedAtMs ? new Date(state.graphqlStats.rateLimitedAtMs).toISOString() : null, rateLimitConsecutive: state.rateLimitConsecutive || 0, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -5979,7 +6039,7 @@
         captureWarning: captureHealthWarning(state.zeroCaptureStreak),
         graphqlWarning: graphqlHealthWarning(state.graphqlZeroStreak, state.graphqlStage),
         rateLimitWarning: rateLimitWarningText({
-          rateLimitedCount: state.graphqlStats.rateLimited,
+          rateLimitedCount: state.rateLimitConsecutive ? state.graphqlStats.rateLimited : 0,
           backedOffUntilISO: isRateLimitedNow() && state.rateLimitedUntilMs ? new Date(state.rateLimitedUntilMs).toISOString() : ''
         }),
         backfillWarning: backfillHealthWarning(state.backfillZeroStreak),

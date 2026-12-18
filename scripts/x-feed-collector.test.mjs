@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.21, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.21/);
+test('header: search pages only, v0.3.22, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.22/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.21(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.20(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.19(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.18(\s|$)/);
@@ -397,7 +398,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.21');
+  assert.equal(payload.version, '0.3.22');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1094,11 +1095,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.21');
+  assert.equal(P.SCRIPT_VERSION, '0.3.22');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.21', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.21');
+  assert.equal(P.formatVersionLabel(), 'v0.3.22', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.22');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1189,7 +1190,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.21');
+  assert.equal(P.parseScriptVersion(src), '0.3.22');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1832,7 +1833,7 @@ test('AH-2289 wiring: snapshot seeding, scroll steps reuse capture paths, gates,
   const scrollStepEnd = section.indexOf('function restoreBackfillScroll()', scrollStepStart);
   assert.ok(scrollStepStart >= 0 && scrollStepEnd > scrollStepStart, 'scroll step section present');
   assert.doesNotMatch(section.slice(scrollStepStart, scrollStepEnd), /fetch\(/, 'scroll steps never fetch on their own');
-  assert.match(section, /handleTimelineText\(text\)/, 'cursor dig ingests via the shared capture path');
+  assert.match(section, /handleTimelineText\(text, req\.url, lastRespStatus\)/, 'cursor dig ingests via the shared capture path (v0.3.22: url+status carried)');
   assert.doesNotMatch(section, /GM_xmlhttpRequest/, 'no separate send path either');
   // Scheduled on load after the initial capture settles; SPA chunk
   // changes re-freeze and re-run it.
@@ -3129,4 +3130,54 @@ test('AH-2332 v0.3.21 wiring: status through both hooks, dig stops/pacing, recov
   assert.match(src, /rateLimitedUntilMs: state\.rateLimitedUntilMs/, 'reload gate receives the backoff horizon');
   assert.match(src, /rateLimitWarning: rateLimitWarningText\(/, 'panel shows the immediate rate-limit line');
   assert.match(src, /'rate-limited'\) \? savedGqlStage/, 'persisted rate-limited stage survives reload');
+});
+
+// --- AH-2328 iteration 6 (v0.3.22): persisted ladder + paced failures ---
+
+test('AH-2328 v0.3.22: ladder reset only on a successful search-timeline response', () => {
+  const ok = { limited: false, timelineFound: true };
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 200 }), true, 'HTTP 200 search timeline resets');
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 201 }), true);
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 0 }), true, 'no-status paths (SSR/legacy) reset on a found timeline');
+  assert.equal(P.rateLimitSuccessResetsBackoff(ok), true, 'missing status counts as unknown, still resets');
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 429 }), false, 'a refusal never resets');
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 500 }), false, 'server errors do not prove the bucket cleared');
+  assert.equal(P.rateLimitSuccessResetsBackoff({ ...ok, status: 404 }), false);
+  assert.equal(P.rateLimitSuccessResetsBackoff({ limited: true, timelineFound: true, status: 200 }), false, 'limited beats timelineFound');
+  assert.equal(P.rateLimitSuccessResetsBackoff({ limited: false, timelineFound: false, status: 200 }), false,
+    'non-search GraphQL successes do not reset (DOM capture likewise never reaches this helper)');
+  assert.equal(P.rateLimitSuccessResetsBackoff({}), false);
+  assert.equal(P.rateLimitSuccessResetsBackoff(), false);
+  assert.equal(P.rateLimitSuccessResetsBackoff(null), false);
+});
+
+test('AH-2328 v0.3.22: diagnostics carry the persisted consecutive rung; absent counts as 0', () => {
+  const d = P.buildVisitDiagnostics({ graphql: { rateLimited: 1, rateLimitConsecutive: 4, tweets: 0 } });
+  assert.equal(d.graphql.rateLimited, 1, 'per-load count unchanged');
+  assert.equal(d.graphql.rateLimitConsecutive, 4, 'persisted rung rides server-visible diagnostics');
+  const empty = P.buildVisitDiagnostics({});
+  assert.equal(empty.graphql.rateLimitConsecutive, 0);
+  const neg = P.buildVisitDiagnostics({ graphql: { rateLimitConsecutive: -3 } });
+  assert.equal(neg.graphql.rateLimitConsecutive, 0, 'negative rung clamped');
+});
+
+test('AH-2328 v0.3.22 wiring: persisted consecutive ladder, search-success reset, paced cursor failures', () => {
+  assert.match(src, /rateLimitConsecutive: 0,/, 'state carries the persisted rung');
+  assert.match(src, /gmGet\('rateLimitConsecutive', 0\)/, 'rung restored across reloads');
+  assert.match(src, /state\.rateLimitConsecutive = \(Math\.floor\(Number\(state\.rateLimitConsecutive\)\) \|\| 0\) \+ 1;/,
+    'each 429 increments the persisted rung');
+  assert.match(src, /gmSet\('rateLimitConsecutive', state\.rateLimitConsecutive\)/, 'rung persisted on every 429');
+  assert.match(src, /rateLimitBackoffMs\(state\.rateLimitConsecutive\)/, 'ladder delay reads the persisted rung, not the per-load count');
+  assert.doesNotMatch(src, /rateLimitBackoffMs\(state\.graphqlStats\.rateLimited\)/, 'per-load counting is gone (it collapsed the ladder per reload)');
+  assert.match(src, /function resetRateLimitBackoff\(\)/, 'reset helper present');
+  assert.match(src, /rateLimitSuccessResetsBackoff\(\{ limited: limitedNow, timelineFound: parsed\.timelineFound, status: status \}\)/,
+    'handleTimelineJson resets only via the pure success predicate');
+  assert.match(src, /graphql: Object\.assign\(\{\}, state\.graphqlStats, \{ rateLimitConsecutive:/,
+    'visit diagnostics thread the persisted rung (state, not stats)');
+  assert.match(src, /rateLimitConsecutive: state\.rateLimitConsecutive \|\| 0, searchResponses:/, 'Download JSON exports the rung');
+  assert.match(src, /rateLimitedCount: state\.rateLimitConsecutive \? state\.graphqlStats\.rateLimited : 0/,
+    'panel rate-limit line clears with the ladder');
+  assert.match(src, /handleTimelineText\(text, req\.url, lastRespStatus\)/, 'cursor pages carry url+status so successes reset the ladder');
+  assert.match(src, /\.catch\(function \(\) \{[\s\S]*?cursorPacingDelayMs\(\{ lastFetchAtMs: lastFetchAtMs, nowMs: Date\.now\(\) \}\)/,
+    'cursor failure retries are paced like successful pages');
 });
