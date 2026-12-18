@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.17, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.17/);
+test('header: search pages only, v0.3.18, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.18/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.17(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.16(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.15(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.14(\s|$)/);
@@ -393,7 +394,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.17');
+  assert.equal(payload.version, '0.3.18');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1082,11 +1083,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.17');
+  assert.equal(P.SCRIPT_VERSION, '0.3.18');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.17', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.17');
+  assert.equal(P.formatVersionLabel(), 'v0.3.18', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.18');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1177,7 +1178,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.17');
+  assert.equal(P.parseScriptVersion(src), '0.3.18');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1812,7 +1813,15 @@ test('AH-2289 wiring: snapshot seeding, scroll steps reuse capture paths, gates,
   assert.match(section, /typing: isUserTyping\(\)/);
   assert.match(section, /composerOpen: isComposerOrModalOpen\(\)/);
   assert.match(section, /scanDom\(\)/, 'steps reuse the DOM fallback capture path');
-  assert.doesNotMatch(section, /fetch\(/, 'no separate capture path: backfill never fetches on its own');
+  // AH-2328 v0.3.18: the scroll steps still never fetch on their own
+  // (they reuse the GraphQL+DOM capture paths); the cursor dig is the
+  // one sanctioned fetch, and it ingests through the same
+  // handleTimelineText path as live capture.
+  const scrollStepStart = section.indexOf('function doBackfillScrollStep()');
+  const scrollStepEnd = section.indexOf('function restoreBackfillScroll()', scrollStepStart);
+  assert.ok(scrollStepStart >= 0 && scrollStepEnd > scrollStepStart, 'scroll step section present');
+  assert.doesNotMatch(section.slice(scrollStepStart, scrollStepEnd), /fetch\(/, 'scroll steps never fetch on their own');
+  assert.match(section, /handleTimelineText\(text\)/, 'cursor dig ingests via the shared capture path');
   assert.doesNotMatch(section, /GM_xmlhttpRequest/, 'no separate send path either');
   // Scheduled on load after the initial capture settles; SPA chunk
   // changes re-freeze and re-run it.
@@ -2596,4 +2605,137 @@ test('AH-2328 follow-up 2 wiring: largest-overflow scroller, both-surface steps,
   const stepSrc = src.slice(stepStart, stepEnd);
   assert.doesNotMatch(stepSrc, /return true;/, 'no early return: both surfaces scroll every step');
   assert.match(stepSrc, /pw\.scrollBy\(0, winStep\)/);
+});
+
+// --- AH-2328 v0.3.18: cursor-pagination dig + visit diagnostics ---
+
+test('cursor page request: POST object variables gain the cursor, siblings preserved', () => {
+  const template = {
+    url: 'https://x.com/i/api/graphql/abc123/SearchByRawQuery',
+    method: 'POST',
+    headers: { authorization: 'Bearer synth', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      queryId: 'abc123',
+      variables: { rawQuery: '$MU OR $MRVL', count: 20, querySource: 'typed_query' }
+    })
+  };
+  const req = P.buildCursorPageRequest(template, 'cursor-xyz');
+  assert.ok(req, 'POST template with object variables builds');
+  assert.equal(req.method, 'POST');
+  assert.equal(req.headers.authorization, 'Bearer synth');
+  const body = JSON.parse(req.body);
+  assert.equal(body.queryId, 'abc123');
+  assert.equal(body.variables.cursor, 'cursor-xyz');
+  assert.equal(body.variables.rawQuery, '$MU OR $MRVL');
+  assert.equal(body.variables.count, 20);
+});
+
+test('cursor page request: POST string variables gain the cursor', () => {
+  const template = {
+    url: 'https://x.com/i/api/graphql/abc123/SearchByRawQuery',
+    method: 'POST',
+    headers: {},
+    body: JSON.stringify({ variables: JSON.stringify({ rawQuery: '$MU', count: 20 }) })
+  };
+  const req = P.buildCursorPageRequest(template, 'cursor-2');
+  assert.ok(req, 'POST template with string variables builds');
+  assert.equal(JSON.parse(JSON.parse(req.body).variables).cursor, 'cursor-2');
+});
+
+test('cursor page request: GET variables param and bare cursor param both work', () => {
+  const getVars = 'https://x.com/i/api/graphql/abc/SearchTimeline?variables=' +
+    encodeURIComponent(JSON.stringify({ rawQuery: '$MU', count: 20 })) + '&features=x';
+  const req1 = P.buildCursorPageRequest({ url: getVars, method: 'GET', headers: {}, body: null }, 'cursor-get');
+  assert.ok(req1, 'GET variables template builds');
+  assert.equal(req1.body, null);
+  const u1 = new URL(req1.url);
+  assert.equal(JSON.parse(u1.searchParams.get('variables')).cursor, 'cursor-get');
+  assert.equal(JSON.parse(u1.searchParams.get('variables')).rawQuery, '$MU');
+
+  const req2 = P.buildCursorPageRequest(
+    { url: 'https://x.com/i/api/graphql/abc/SearchTimeline?cursor=old&count=20', method: 'GET', headers: {}, body: null },
+    'cursor-bare');
+  assert.ok(req2, 'bare cursor param template builds');
+  assert.equal(new URL(req2.url).searchParams.get('cursor'), 'cursor-bare');
+});
+
+test('cursor page request: unusable templates return null', () => {
+  assert.equal(P.buildCursorPageRequest(null, 'c'), null);
+  assert.equal(P.buildCursorPageRequest({ url: 'https://x.com/i/api/graphql/x/SearchTimeline' }, ''), null, 'empty cursor');
+  assert.equal(P.buildCursorPageRequest({ url: 'https://x.com/i/api/graphql/x/SearchTimeline' }, 'c'), null, 'no variables anywhere');
+  assert.equal(P.buildCursorPageRequest({ url: 'https://x.com/i/api/graphql/x/SearchTimeline', method: 'POST', headers: {}, body: 'not json' }, 'c'), null, 'unparseable body');
+  assert.equal(P.buildCursorPageRequest({ url: 'https://x.com/i/api/graphql/x/SearchTimeline', method: 'POST', headers: {}, body: JSON.stringify({ queryId: 'q' }) }, 'c'), null, 'body without variables');
+});
+
+test('cursor dig decision: fetch only while progressing under every cap', () => {
+  const base = { nowMs: 1000, deadlineMs: 60000, gapHit: false, newCount: 10, pagesFetched: 2, failures: 0, cursor: 'c2', prevCursor: 'c1' };
+  assert.deepEqual(P.cursorDigDecision(base), { action: 'fetch', reason: '' });
+  assert.equal(P.cursorDigDecision({ ...base, gapHit: true }).reason, 'gap-closed');
+  assert.equal(P.cursorDigDecision({ ...base, newCount: P.BACKFILL_MAX_NEW }).reason, 'capped-tweets');
+  assert.equal(P.cursorDigDecision({ ...base, pagesFetched: P.CURSOR_DIG_MAX_PAGES }).reason, 'capped-pages');
+  assert.equal(P.cursorDigDecision({ ...base, failures: P.CURSOR_DIG_MAX_FAILURES }).reason, 'failed');
+  assert.equal(P.cursorDigDecision({ ...base, cursor: '' }).reason, 'no-cursor');
+  assert.equal(P.cursorDigDecision({ ...base, cursor: 'c1' }).reason, 'cursor-stalled', 'unchanged cursor means no progress');
+  assert.equal(P.cursorDigDecision({ ...base, nowMs: 60000 }).reason, 'past-deadline');
+  assert.equal(P.cursorDigDecision({ ...base, paused: true }).reason, 'aborted-paused');
+  // Reader scrolling / typing never stop a fetch dig (nothing moves).
+  assert.equal(P.cursorDigDecision({ ...base, userScrolled: true, typing: true }).action, 'fetch');
+});
+
+test('visit diagnostics: hidden dig evidence is bounded, ordered, and null-safe', () => {
+  const tail = [];
+  for (let i = 0; i < 15; i++) tail.push({ atMs: 1700000000000 + i * 1000, event: 'tick-gap', detail: 'gap ' + i });
+  tail.push(null, { atMs: -1, event: 'bad' });
+  const d = P.buildVisitDiagnostics({
+    visibility: 'hidden',
+    maxTickGapMs: 62000,
+    timerDiagTail: tail,
+    backfill: {
+      outcome: 'no-more', newCount: 3, stepsDone: 4, scrollMovedSteps: 0, hadSnapshot: true,
+      chunkKey: 'MU+MRVL', digMode: 'cursor+scroll', visibleAtDigStart: false, visibilityChangedDuringDig: false
+    },
+    cursor: { pagesFetched: 5, failures: 3, stopReason: 'failed', templateStored: true },
+    graphql: { responses: 9, tweets: 40, requests: 12, hookInstalled: true },
+    capturedDom: 20, capturedGraphql: 40
+  });
+  assert.equal(d.visibility, 'hidden');
+  assert.equal(d.visibleAtDigStart, false);
+  assert.equal(d.maxTickGapMs, 62000);
+  assert.equal(d.backfill.outcome, 'no-more');
+  assert.equal(d.backfill.digMode, 'cursor+scroll');
+  assert.equal(d.cursor.pagesFetched, 5);
+  assert.equal(d.cursor.stopReason, 'failed');
+  assert.equal(d.graphql.tweetsParsed, 40);
+  assert.equal(d.graphql.capturedDom, 20);
+  assert.equal(d.graphql.capturedGraphql, 40);
+  assert.equal(d.timerDiagTail.length, 10, 'tail capped at the last 10 valid entries');
+  assert.equal(d.timerDiagTail[0].detail, 'gap 5', 'oldest kept entry first');
+  assert.equal(d.timerDiagTail[9].detail, 'gap 14', 'newest entry last');
+
+  const empty = P.buildVisitDiagnostics({});
+  assert.equal(empty.visibility, 'visible');
+  assert.equal(empty.visibleAtDigStart, null);
+  assert.equal(empty.maxTickGapMs, null);
+  assert.equal(empty.backfill.outcome, null);
+  assert.deepEqual(empty.timerDiagTail, []);
+});
+
+test('payload carries diagnostics when the sender provides them, null otherwise', () => {
+  const withDiag = P.buildCollectorPayload([], { query: '$MU', diagnostics: { visibility: 'hidden' } });
+  assert.equal(withDiag.diagnostics.visibility, 'hidden');
+  const without = P.buildCollectorPayload([], { query: '$MU' });
+  assert.equal(without.diagnostics, null);
+});
+
+test('AH-2328 v0.3.18 wiring: hook captures search requests, dig runs cursor-first, batches carry diagnostics', () => {
+  const hookSrc = P.buildPageHookSource();
+  assert.match(hookSrc, /xfc-graphql-request/, 'page hook emits captured search requests');
+  assert.match(hookSrc, /setRequestHeader/, 'XHR request headers captured for replay');
+  assert.match(src, /noteSearchRequestTemplate/, 'templates stored browser-side');
+  assert.match(src, /if \(parsed\.bottomCursor\) state\.lastBottomCursor = parsed\.bottomCursor;/, 'bottom cursor tracked');
+  assert.match(src, /function runCursorDig\(\)/, 'cursor dig runner present');
+  assert.match(src, /runCursorDig\(\);/, 'dig starts with the cursor dig');
+  assert.match(src, /diagnostics: currentVisitDiagnostics\(\)/, 'batches carry visit diagnostics');
+  assert.match(src, /state\.maxTickGapThisLoadMs = thisGap;/, 'widest tick gap tracked');
+  assert.match(src, /visibilityChangedDuringDig = true/, 'mid-dig visibility flips recorded');
 });

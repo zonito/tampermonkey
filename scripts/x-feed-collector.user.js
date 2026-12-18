@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.17
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever.
+// @version      0.3.18
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -32,7 +32,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.17';
+  var SCRIPT_VERSION = '0.3.18';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -97,12 +97,16 @@
       'window.__xfcPageHooked = true;',
       'try { window.dispatchEvent(new CustomEvent("xfc-graphql-ready", { detail: {} })); } catch (e) {}',
       'function isGql(url) { return String(url || "").indexOf("/graphql/") !== -1; }',
+      'function isSearch(url, body) { var u = String(url || ""); var b = String(body || ""); return (u.indexOf("/graphql/") !== -1 && (u.indexOf("SearchTimeline") !== -1 || u.indexOf("SearchByRawQuery") !== -1)) || (b !== "" && (b.indexOf("SearchTimeline") !== -1 || b.indexOf("SearchByRawQuery") !== -1)); }',
       'function emit(url, text) { try { window.dispatchEvent(new CustomEvent("xfc-graphql", { detail: { url: String(url || ""), text: String(text || "") } })); } catch (e) {} }',
+      'function emitRequest(url, method, headers, body) { try { window.dispatchEvent(new CustomEvent("xfc-graphql-request", { detail: { url: String(url || ""), method: String(method || "GET"), headers: headers || {}, body: (typeof body === "string" && body) ? body : null } })); } catch (e) {} }',
+      'function headersToObject(h) { var out = {}; try { if (!h) return out; if (typeof h.forEach === "function") { h.forEach(function (v, k) { out[String(k)] = String(v); }); return out; } if (typeof h === "object") { for (var k in h) { try { out[String(k)] = String(h[k]); } catch (e) {} } } } catch (e) {} return out; }',
       'var origFetch = window.fetch;',
       'if (origFetch) {',
       'window.fetch = function (input, init) {',
       'var url = "";',
       'try { if (typeof input === "string") url = input; else if (input && typeof input.href === "string") url = input.href; else if (input && input.url) url = String(input.url); else if (input) url = String(input); } catch (e) { url = ""; }',
+      'try { var reqBody = (init && typeof init.body === "string") ? init.body : ""; if (isSearch(url, reqBody)) { emitRequest(url, (init && init.method) || (input && input.method) || "GET", headersToObject((init && init.headers) || (input && input.headers)), reqBody); } } catch (e) {}',
       'var p = origFetch.apply(this, arguments);',
       'if (isGql(url)) { try { p.then(function (resp) { try { resp.clone().text().then(function (t) { emit(url, t); }).catch(function () {}); } catch (e) {} }).catch(function () {}); } catch (e) {} }',
       'return p;',
@@ -114,8 +118,10 @@
       'proto.__xfcHooked = true;',
       'var origOpen = proto.open;',
       'var origSend = proto.send;',
-      'proto.open = function (method, url) { try { this.__xfcUrl = String(url || ""); } catch (e) { this.__xfcUrl = ""; } return origOpen.apply(this, arguments); };',
-      'proto.send = function (body) { var xhr = this; if (isGql(xhr.__xfcUrl)) { xhr.addEventListener("load", function () { try { if (xhr.responseText) emit(xhr.__xfcUrl, xhr.responseText); } catch (e) {} }); } return origSend.apply(this, arguments); };',
+      'var origSetHeader = proto.setRequestHeader;',
+      'proto.open = function (method, url) { try { this.__xfcUrl = String(url || ""); this.__xfcMethod = String(method || "GET"); this.__xfcHeaders = {}; } catch (e) { this.__xfcUrl = ""; } return origOpen.apply(this, arguments); };',
+      'if (origSetHeader) { proto.setRequestHeader = function (k, v) { try { if (!this.__xfcHeaders) this.__xfcHeaders = {}; this.__xfcHeaders[String(k)] = String(v); } catch (e) {} return origSetHeader.apply(this, arguments); }; }',
+      'proto.send = function (body) { var xhr = this; var bodyText = (typeof body === "string") ? body : ""; try { if (isSearch(xhr.__xfcUrl, bodyText)) emitRequest(xhr.__xfcUrl, xhr.__xfcMethod || "GET", xhr.__xfcHeaders || {}, bodyText); } catch (e) {} if (isGql(xhr.__xfcUrl)) { xhr.addEventListener("load", function () { try { if (xhr.responseText) emit(xhr.__xfcUrl, xhr.responseText); } catch (e) {} }); } return origSend.apply(this, arguments); };',
       '}',
       '} catch (e) {}',
       '} catch (e) {}',
@@ -778,7 +784,173 @@
       version: SCRIPT_VERSION,
       query: (meta && meta.query) || '',
       capturedAtISO: new Date().toISOString(),
-      tweets: tweets || []
+      tweets: tweets || [],
+      // AH-2328 v0.3.18: server-visible visit diagnostics (visibility,
+      // tick gaps, dig shape). Varuna stores the last report per query
+      // and serves it on the status endpoint, so a capture hole can be
+      // attributed (hidden-tab starvation vs dig failure) without the
+      // owner exporting Download JSON.
+      diagnostics: (meta && meta.diagnostics) || null
+    };
+  }
+
+  // ---- Cursor-pagination dig (AH-2328 v0.3.18) ----
+  // The scroll dig needs timers (throttled to ~1/min in a hidden tab)
+  // and a rendered, virtualized timeline to paginate (a hidden tab
+  // does not paint). Cursor pagination needs neither: replay the
+  // search request X itself just made, with the bottom cursor from
+  // the previous response, and parse the next page directly. The
+  // loop is driven by fetch promises, so one hidden-tab timer wake
+  // can run a whole dig. Replay can be rejected (single-use
+  // transaction headers); the caller counts failures and falls back
+  // to the scroll dig.
+  var CURSOR_DIG_MAX_PAGES = 60;
+  var CURSOR_DIG_MAX_FAILURES = 3;
+
+  // Build the next-page request from a captured search request
+  // template {url, method, headers, body} and a bottom cursor.
+  // Variables ride in the POST body JSON (.variables) or the GET
+  // `variables` query param; a bare `cursor` query param is also
+  // honoured. Returns {url, method, headers, body} or null when the
+  // template carries no parseable variables (caller falls back).
+  function buildCursorPageRequest(template, cursor) {
+    var t = template || {};
+    var cur = String(cursor || '');
+    if (!t.url || !cur) return null;
+    var method = String(t.method || 'GET').toUpperCase();
+    var headers = {};
+    var rawHeaders = t.headers || {};
+    for (var hk in rawHeaders) {
+      if (Object.prototype.hasOwnProperty.call(rawHeaders, hk)) headers[hk] = rawHeaders[hk];
+    }
+    var body = (typeof t.body === 'string' && t.body) ? t.body : null;
+    try {
+      var url = new URL(String(t.url));
+      if (method !== 'GET' && body) {
+        var parsedBody = JSON.parse(body);
+        if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) return null;
+        var vars = parsedBody.variables;
+        if (typeof vars === 'string') {
+          var inner = JSON.parse(vars);
+          if (!inner || typeof inner !== 'object') return null;
+          inner.cursor = cur;
+          parsedBody.variables = JSON.stringify(inner);
+        } else if (vars && typeof vars === 'object' && !Array.isArray(vars)) {
+          vars.cursor = cur;
+        } else {
+          return null;
+        }
+        return { url: url.href, method: method, headers: headers, body: JSON.stringify(parsedBody) };
+      }
+      var varParam = url.searchParams.get('variables');
+      if (varParam) {
+        var getVars = JSON.parse(varParam);
+        if (!getVars || typeof getVars !== 'object') return null;
+        getVars.cursor = cur;
+        url.searchParams.set('variables', JSON.stringify(getVars));
+        return { url: url.href, method: method, headers: headers, body: null };
+      }
+      if (url.searchParams.has('cursor')) {
+        url.searchParams.set('cursor', cur);
+        return { url: url.href, method: method, headers: headers, body: null };
+      }
+      return null;
+    } catch (e) { return null; }
+  }
+
+  // One cursor-dig decision. Priority: aborted (paused / past the
+  // deadline), gap closed, tweet cap, page cap, failure budget,
+  // cursor stall (empty or unchanged — the timeline stopped moving),
+  // else fetch the next page. Reader scrolling and typing do NOT stop
+  // a fetch dig: it moves nothing on screen (unlike the scroll dig).
+  function cursorDigDecision(input) {
+    var o = input || {};
+    var stop = function (reason) { return { action: 'stop', reason: reason }; };
+    if (o.paused) return stop('aborted-paused');
+    var now = Number(o.nowMs);
+    var deadline = Number(o.deadlineMs);
+    if (deadline > 0 && now > 0 && now >= deadline) return stop('past-deadline');
+    if (o.gapHit) return stop('gap-closed');
+    var newCount = Math.floor(Number(o.newCount)) || 0;
+    if (newCount < 0) newCount = 0;
+    if (newCount >= BACKFILL_MAX_NEW) return stop('capped-tweets');
+    var pages = Math.floor(Number(o.pagesFetched)) || 0;
+    if (pages < 0) pages = 0;
+    var maxPages = Math.floor(Number(o.maxPages)) || 0;
+    if (maxPages <= 0) maxPages = CURSOR_DIG_MAX_PAGES;
+    if (pages >= maxPages) return stop('capped-pages');
+    var failures = Math.floor(Number(o.failures)) || 0;
+    if (failures < 0) failures = 0;
+    var maxFailures = Math.floor(Number(o.maxFailures)) || 0;
+    if (maxFailures <= 0) maxFailures = CURSOR_DIG_MAX_FAILURES;
+    if (failures >= maxFailures) return stop('failed');
+    var cursor = String(o.cursor || '');
+    if (!cursor) return stop('no-cursor');
+    if (o.prevCursor && cursor === String(o.prevCursor)) return stop('cursor-stalled');
+    return { action: 'fetch', reason: '' };
+  }
+
+  // Server-visible visit diagnostics (AH-2328 v0.3.18): one bounded
+  // snapshot per batch telling Varuna (and the status read) whether
+  // this visit ran hidden, how badly ticks were throttled, and how
+  // the dig went — the evidence that separates hidden-tab starvation
+  // from dig mechanics on the next capture hole. Everything is
+  // derived from caller-supplied values; malformed pieces degrade
+  // to null/empty instead of throwing.
+  function buildVisitDiagnostics(input) {
+    var o = input || {};
+    var bf = o.backfill || {};
+    var tail = [];
+    var rawTail = Array.isArray(o.timerDiagTail) ? o.timerDiagTail : [];
+    for (var i = rawTail.length - 1; i >= 0 && tail.length < 10; i--) {
+      var e = rawTail[i];
+      if (!e || typeof e !== 'object') continue;
+      var at = Number(e.atMs);
+      if (!(at > 0) || !e.event) continue;
+      tail.unshift({
+        atISO: new Date(at).toISOString(),
+        event: String(e.event).slice(0, 40),
+        detail: String(e.detail || '').slice(0, 200)
+      });
+    }
+    var numOrNull = function (v) {
+      var n = Number(v);
+      return (v === null || v === undefined || !isFinite(n)) ? null : n;
+    };
+    var gql = o.graphql || {};
+    var cur = o.cursor || {};
+    return {
+      version: String(o.version || SCRIPT_VERSION),
+      sentAtISO: new Date().toISOString(),
+      visibility: o.visibility === 'hidden' ? 'hidden' : 'visible',
+      visibilityChangedDuringDig: !!bf.visibilityChangedDuringDig,
+      visibleAtDigStart: (bf.visibleAtDigStart === null || bf.visibleAtDigStart === undefined)
+        ? null : !!bf.visibleAtDigStart,
+      maxTickGapMs: numOrNull(o.maxTickGapMs),
+      backfill: {
+        outcome: backfillOutcome(bf.outcome) || (bf.running ? 'running' : null),
+        newCount: Math.max(0, Math.floor(Number(bf.newCount)) || 0),
+        stepsDone: Math.max(0, Math.floor(Number(bf.stepsDone)) || 0),
+        scrollMovedSteps: Math.max(0, Math.floor(Number(bf.scrollMovedSteps)) || 0),
+        hadSnapshot: !!bf.hadSnapshot,
+        chunkKey: bf.chunkKey ? String(bf.chunkKey).slice(0, 200) : null,
+        digMode: bf.digMode ? String(bf.digMode).slice(0, 40) : null
+      },
+      cursor: {
+        pagesFetched: Math.max(0, Math.floor(Number(cur.pagesFetched)) || 0),
+        failures: Math.max(0, Math.floor(Number(cur.failures)) || 0),
+        stopReason: cur.stopReason ? String(cur.stopReason).slice(0, 40) : null,
+        templateStored: !!cur.templateStored
+      },
+      graphql: {
+        responses: Math.max(0, Math.floor(Number(gql.responses)) || 0),
+        tweetsParsed: Math.max(0, Math.floor(Number(gql.tweets)) || 0),
+        requests: Math.max(0, Math.floor(Number(gql.requests)) || 0),
+        hookInstalled: !!gql.hookInstalled,
+        capturedDom: Math.max(0, Math.floor(Number(o.capturedDom)) || 0),
+        capturedGraphql: Math.max(0, Math.floor(Number(o.capturedGraphql)) || 0)
+      },
+      timerDiagTail: tail
     };
   }
 
@@ -2411,6 +2583,11 @@
     capturedBySource: { graphql: 0, dom: 0 },
     graphqlStage: '',
     graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '' },
+    // AH-2328 v0.3.18: last search request X itself made (cursor-dig
+    // template), newest bottom cursor seen, widest tick gap this load.
+    searchRequestTemplate: null,
+    lastBottomCursor: null,
+    maxTickGapThisLoadMs: null,
     backfill: {
       status: 'idle',
       phase: 'initial',
@@ -3047,6 +3224,8 @@
     state.graphqlStats.responses += 1;
     state.graphqlStats.tweets += parsed.tweets.length;
     state.graphqlStats.lastAtMs = Date.now();
+    // AH-2328 v0.3.18: freshest bottom cursor feeds the cursor dig.
+    if (parsed.bottomCursor) state.lastBottomCursor = parsed.bottomCursor;
     if (!parsed.tweets.length) { state.graphqlStats.empty += 1; return; }
     ingestTweets(parsed.tweets, 'graphql');
   }
@@ -3056,6 +3235,87 @@
     var json;
     try { json = JSON.parse(text); } catch (e) { state.graphqlStats.parseFailures += 1; return; }
     handleTimelineJson(json);
+  }
+
+  // Cursor-dig template capture (AH-2328 v0.3.18): serialize any
+  // request-header shape (Headers instance, plain object, pair list)
+  // to a plain object the replay fetch can reuse verbatim.
+  function serializeRequestHeaders(h) {
+    var out = {};
+    try {
+      if (!h) return out;
+      if (typeof h.forEach === 'function') {
+        h.forEach(function (v, k) { out[String(k)] = String(v); });
+        return out;
+      }
+      if (Array.isArray(h)) {
+        for (var i = 0; i < h.length; i++) {
+          if (h[i] && h[i].length >= 2) out[String(h[i][0])] = String(h[i][1]);
+        }
+        return out;
+      }
+      if (typeof h === 'object') {
+        for (var k in h) {
+          if (Object.prototype.hasOwnProperty.call(h, k) && h[k] !== null && h[k] !== undefined) out[String(k)] = String(h[k]);
+        }
+      }
+    } catch (e) { /* partial headers still replay best-effort */ }
+    return out;
+  }
+
+  // Keep the latest search request X itself issued as the cursor-dig
+  // template, but only when a cursor page can actually be built from
+  // it (parseable variables). Header values (auth bearer, transaction
+  // ids) are captured fresh every load and never persisted or sent
+  // anywhere — they only ride the replay back to x.com itself.
+  function noteSearchRequestTemplate(detail) {
+    try {
+      if (!detail || typeof detail.url !== 'string' || !detail.url) return;
+      var template = {
+        url: detail.url,
+        method: String(detail.method || 'GET').toUpperCase(),
+        headers: serializeRequestHeaders(detail.headers),
+        body: (typeof detail.body === 'string' && detail.body) ? detail.body : null
+      };
+      if (!buildCursorPageRequest(template, 'xfc-probe-cursor')) return;
+      var changed = !state.searchRequestTemplate || state.searchRequestTemplate.url !== template.url;
+      state.searchRequestTemplate = template;
+      if (changed) log('cursor dig: search request template captured (' + template.method + ')');
+    } catch (e) { /* template capture is best-effort; scroll dig remains */ }
+  }
+
+  // Live visit diagnostics snapshot for the next batch (AH-2328
+  // v0.3.18): visibility now + at dig start, throttled-tick evidence,
+  // dig shape (cursor pages/steps/outcome), GraphQL counters.
+  function currentVisitDiagnostics() {
+    var bf = state.backfill || {};
+    return buildVisitDiagnostics({
+      version: SCRIPT_VERSION,
+      visibility: isHiddenDoc() ? 'hidden' : 'visible',
+      maxTickGapMs: state.maxTickGapThisLoadMs,
+      timerDiagTail: state.timerDiagLog,
+      backfill: {
+        outcome: bf.outcome,
+        running: bf.running,
+        newCount: bf.newCount,
+        stepsDone: bf.stepsDone,
+        scrollMovedSteps: bf.scrollMovedSteps,
+        hadSnapshot: bf.hadSnapshot,
+        chunkKey: bf.chunkKey,
+        digMode: bf.digMode,
+        visibleAtDigStart: bf.visibleAtDigStart,
+        visibilityChangedDuringDig: bf.visibilityChangedDuringDig
+      },
+      cursor: {
+        pagesFetched: bf.cursorPagesFetched,
+        failures: bf.cursorFailures,
+        stopReason: bf.cursorStopReason,
+        templateStored: !!state.searchRequestTemplate
+      },
+      graphql: state.graphqlStats,
+      capturedDom: state.capturedBySource ? state.capturedBySource.dom : 0,
+      capturedGraphql: state.capturedBySource ? state.capturedBySource.graphql : 0
+    });
   }
 
   // Page-realm hook (AH-2324): patching unsafeWindow.fetch from the
@@ -3095,6 +3355,9 @@
             handleTimelineText(detail.text);
           }
         } catch (e) { /* a bad payload never breaks the page hook */ }
+      });
+      host.addEventListener('xfc-graphql-request', function (ev) {
+        try { noteSearchRequestTemplate(ev && ev.detail); } catch (e) { /* best-effort */ }
       });
       host.addEventListener('xfc-graphql-ready', function () {
         state.graphqlStats.hookInstalled = true;
@@ -3181,6 +3444,18 @@
           } catch (e) { url = ''; }
           var bodyText = '';
           try { bodyText = (init && typeof init.body === 'string') ? init.body : ''; } catch (e) { bodyText = ''; }
+          // AH-2328 v0.3.18: keep X's own search request as the
+          // cursor-dig template (validated before storing).
+          try {
+            if (isSearchTimelineRequest(url, bodyText)) {
+              noteSearchRequestTemplate({
+                url: url,
+                method: (init && init.method) || (input && input.method) || 'GET',
+                headers: (init && init.headers) || (input && input.headers),
+                body: bodyText || null
+              });
+            }
+          } catch (e) { /* best-effort */ }
           var p = origFetch.apply(this, arguments);
           // Name-matched search requests, plus a generic GraphQL net:
           // parseTimelineJson only reads the search root, so other
@@ -3207,14 +3482,26 @@
       wrappedAny = true;
       var origOpen = proto.open;
       var origSend = proto.send;
+      var origSetHeader = proto.setRequestHeader;
       proto.open = function (method, url) {
-        try { this.__xfcUrl = String(url || ''); } catch (e) { this.__xfcUrl = ''; }
+        try { this.__xfcUrl = String(url || ''); this.__xfcMethod = String(method || 'GET'); this.__xfcHeaders = {}; } catch (e) { this.__xfcUrl = ''; }
         return origOpen.apply(this, arguments);
       };
+      if (origSetHeader) {
+        proto.setRequestHeader = function (k, v) {
+          try { if (!this.__xfcHeaders) this.__xfcHeaders = {}; this.__xfcHeaders[String(k)] = String(v); } catch (e) { /* ignore */ }
+          return origSetHeader.apply(this, arguments);
+        };
+      }
       proto.send = function (body) {
         var xhr = this;
         var bodyText = '';
         try { bodyText = typeof body === 'string' ? body : ''; } catch (e) { bodyText = ''; }
+        try {
+          if (isSearchTimelineRequest(xhr.__xfcUrl, bodyText)) {
+            noteSearchRequestTemplate({ url: xhr.__xfcUrl, method: xhr.__xfcMethod || 'GET', headers: xhr.__xfcHeaders || {}, body: bodyText || null });
+          }
+        } catch (e) { /* best-effort */ }
         if (isSearchTimelineRequest(xhr.__xfcUrl, bodyText) || isGraphqlRequest(xhr.__xfcUrl)) {
           state.graphqlStats.requests += 1;
           if (xhr.__xfcUrl) state.graphqlStats.lastUrl = xhr.__xfcUrl;
@@ -3254,7 +3541,7 @@
   }
 
   function sendBatch(batch) {
-    var payload = buildCollectorPayload(batch, { query: currentQuery() });
+    var payload = buildCollectorPayload(batch, { query: currentQuery(), diagnostics: currentVisitDiagnostics() });
     var url = settings.collectorUrl || DEFAULT_COLLECTOR_URL;
     return new Promise(function (resolve) {
       var done = function (ok, status) { resolve({ ok: !!ok, status: status || 0 }); };
@@ -3624,6 +3911,95 @@
     });
   }
 
+  // Cursor-pagination dig (AH-2328 v0.3.18): walk older pages by
+  // replaying X's own search request with the bottom cursor, instead
+  // of scrolling. Fetch-driven, so a hidden tab's throttled timers
+  // (~1 wake/minute) and unpainted virtualized timeline cannot starve
+  // it — one wake runs the whole promise chain to the boundary.
+  // Ingest rides the same handleTimelineText path as live capture
+  // (the hook/patch also emits the response; dedupe by tweet id makes
+  // any double delivery a no-op). Any stop short of a gap hit falls
+  // back to the scroll dig for the rest of the visit.
+  function runCursorDig() {
+    var bf = state.backfill;
+    var token = (bf.cursorDigToken = (bf.cursorDigToken || 0) + 1);
+    bf.cursorDigRunning = true;
+    bf.digMode = 'cursor';
+    var pages = 0;
+    var failures = 0;
+    var prevCursor = null;
+    var cursor = state.lastBottomCursor || '';
+    var host = pageWindow();
+    var alive = function () {
+      return bf.running && bf.cursorDigToken === token && !!(host && typeof host.fetch === 'function');
+    };
+    var endCursorDig = function (reason) {
+      if (bf.cursorDigToken !== token) return;
+      bf.cursorDigRunning = false;
+      bf.cursorStopReason = reason;
+      if (!bf.running) return;
+      if (bf.gapHit) { finishBackfill('gap-closed'); return; }
+      bf.digMode = pages > 0 ? 'cursor+scroll' : 'scroll';
+      log('backfill cursor dig stopped:', reason, '| pages', pages, '| failures', failures, '| scrolling for the rest of the visit');
+      scheduleBackfillTick();
+    };
+    var step = function () {
+      if (!alive()) { endCursorDig('stopped'); return; }
+      var decision = cursorDigDecision({
+        paused: settings.paused,
+        nowMs: Date.now(),
+        deadlineMs: bfDeadline(bf),
+        gapHit: bf.gapHit,
+        newCount: bf.newCount,
+        pagesFetched: pages,
+        failures: failures,
+        cursor: cursor,
+        prevCursor: prevCursor
+      });
+      if (decision.action === 'stop') { endCursorDig(decision.reason); return; }
+      var req = buildCursorPageRequest(state.searchRequestTemplate, cursor);
+      if (!req) { endCursorDig('no-template'); return; }
+      prevCursor = cursor;
+      var p;
+      try {
+        p = host.fetch(req.url, {
+          method: req.method,
+          headers: req.headers,
+          body: req.body,
+          credentials: 'include'
+        });
+      } catch (e) {
+        failures += 1;
+        bf.cursorFailures = failures;
+        step();
+        return;
+      }
+      Promise.resolve(p).then(function (resp) {
+        if (!resp || resp.ok === false) throw new Error('cursor page request rejected');
+        return resp.text();
+      }).then(function (text) {
+        if (!alive()) return;
+        pages += 1;
+        bf.cursorPagesFetched = pages;
+        try {
+          var parsed = parseTimelineJson(JSON.parse(text), currentQuery());
+          if (parsed && parsed.bottomCursor) {
+            state.lastBottomCursor = parsed.bottomCursor;
+            cursor = parsed.bottomCursor;
+          }
+        } catch (e) { /* unparseable page: ingest below still counts it */ }
+        handleTimelineText(text);
+        step();
+      }).catch(function () {
+        if (bf.cursorDigToken !== token) return;
+        failures += 1;
+        bf.cursorFailures = failures;
+        step();
+      });
+    };
+    step();
+  }
+
   function startBackfill() {
     var bf = state.backfill;
     if (!bf || bf.started || bf.running) return;
@@ -3676,10 +4052,26 @@
     }
     bf.scrolledWindow = false;
     bf.scrolledContainer = false;
+    // AH-2328 v0.3.18 diagnostics/dig-mode evidence: visibility when
+    // the dig started, whether it changed mid-dig, cursor counters.
+    bf.visibleAtDigStart = !isHiddenDoc();
+    bf.visibilityChangedDuringDig = false;
+    bf.digMode = 'scroll';
+    bf.cursorPagesFetched = 0;
+    bf.cursorFailures = 0;
+    bf.cursorStopReason = null;
+    bf.cursorDigRunning = false;
     attachBackfillInputListeners();
     log('backfill start: chunk', bf.chunkKey, '| snapshot', bf.snapshotSize, 'seen, newest', bf.snapshotNewestId || '-', ', boundary', bf.boundaryId || '-', '| scroller', bf.scrollerEl ? 'timeline container' : 'window');
     updatePanel();
-    scheduleBackfillTick();
+    // Cursor dig first (AH-2328 v0.3.18): fetch-driven pagination
+    // that hidden-tab throttling cannot starve. Falls back to the
+    // scroll dig inside runCursorDig when replay stops short.
+    if (bf.hadSnapshot && state.searchRequestTemplate && state.lastBottomCursor) {
+      runCursorDig();
+    } else {
+      scheduleBackfillTick();
+    }
   }
 
   function backfillTick() {
@@ -3953,6 +4345,8 @@
     bf.deepestAtStepStart = null;
     bf.countAtStepStart = 0;
     bf.restartedThisVisit = false;
+    bf.cursorDigToken = (bf.cursorDigToken || 0) + 1;
+    bf.cursorDigRunning = false;
     bf.visitDigStartAtMs = null;
     bf.visitPositionsSaved = false;
     bf.scrollerSwitched = false;
@@ -4176,6 +4570,14 @@
     // discarded / throttled tab) as persisted diagnostics.
     var tickNow = Date.now();
     var tickGapMsg = describeTickGap(state.lastTickAtMs, tickNow, isHiddenDoc());
+    // AH-2328 v0.3.18: widest tick gap this load rides the batch
+    // diagnostics, so the server can see throttling severity.
+    if (state.lastTickAtMs && tickNow > state.lastTickAtMs) {
+      var thisGap = tickNow - state.lastTickAtMs;
+      if (!state.maxTickGapThisLoadMs || thisGap > state.maxTickGapThisLoadMs) {
+        state.maxTickGapThisLoadMs = thisGap;
+      }
+    }
     state.lastTickAtMs = tickNow;
     gmSet('lastTickAtMs', tickNow);
     if (tickGapMsg) {
@@ -4250,6 +4652,9 @@
 
   function onVisibilityChange() {
     var now = Date.now();
+    // AH-2328 v0.3.18: a mid-dig visibility flip is hole-attribution
+    // evidence (dig started hidden, reader showed the tab, etc.).
+    if (state.backfill && state.backfill.running) state.backfill.visibilityChangedDuringDig = true;
     if (isHiddenDoc()) {
       if (!state.hiddenSinceAt) {
         state.hiddenSinceAt = now;
