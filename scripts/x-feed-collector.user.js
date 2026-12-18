@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.20
+// @version      0.3.21
 // @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side. v0.3.19 (AH-2332 iteration 3): live v0.3.18 evidence (Varuna diagnostics 23:03 GMT: hook installed, 3-9 GraphQL requests/load, 0 parsed, search template never stored) proved the search first page never reaches the fetch hook at all — X's Nov 2026 x-web SSR delivers /search as an embedded Relay Result.Ok payload in the HTML, and the GM_addElement page hook can additionally lose the race against X's bundle capturing the native fetch. The direct unsafeWindow patch now installs FIRST (synchronous at document-start, before any page bundle can capture fetch), the page-realm hook is its fallback, the SSR payload is extracted from inline scripts and fed through the same parser (and its embedded SearchByRawQuery operation record seeds the cursor-dig template), the parser falls back to a bounded whole-payload instructions search when the data root moves, and GraphQL health staging now counts search-timeline responses separately from other GraphQL ops so interception vs parsing is diagnosed from operationsSeen/searchResponses counters in Download JSON and server-visible visit diagnostics.
 // v0.3.20 (AH-2332 iteration 4): live v0.3.19 evidence (search responses arrive, timelineFound set, still 0 tweets parsed on every load) proved the entry holder path — not the documented Relay fields — is where live entries differ from the fixtures, so extraction now falls back to a bounded field-signature search for the tweet object itself (any holder key or wrapper depth, quoted/retweet/module subtrees excluded) plus a whole-payload tweet-object net when instructions yield zero, normalize reads flat restId/full_text/user shapes too, and the first search response's key skeleton (describeSearchShape: data/instruction/entry/content/result/tweet keys) rides server-visible visit diagnostics and Download JSON so the next shape move self-diagnoses without a screenshot.
+// v0.3.21 (AH-2332 iteration 5): Zonito's 18 Dec 23:44 GMT console log on v0.3.20 proved the live failure was never a parser shape — api.x.com/graphql/.../SearchByRawQuery returned HTTP 429 (X rate limit) three times in one paste while the dig restart loop fired six times against it with the boundary unchanged, so the parser correctly yielded 0 tweets from 429 error payloads. The hook now carries HTTP status and the GraphQL errors field into diagnostics (visit diagnostics + Download JSON), the panel names rate-limiting as its own stage ahead of parsing, and reactions back off instead of hammering: the dig stops on 429 (scroll and cursor), in-visit restarts are capped, cursor pages are paced, rotation defers behind an exponential backoff gate, and the X "Something went wrong. Try reloading." error state is detected and recovered (Retry click, then reload) on the same backoff ladder instead of scrolling a dead timeline. The v0.3.20 structural tweet net and the AH-2328 dig code are otherwise unchanged; no new response shape is guessed.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -33,7 +34,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.20';
+  var SCRIPT_VERSION = '0.3.21';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -117,7 +118,7 @@
       'try { window.dispatchEvent(new CustomEvent("xfc-graphql-ready", { detail: {} })); } catch (e) {}',
       'function isGql(url) { return String(url || "").indexOf("/graphql/") !== -1; }',
       'function isSearch(url, body) { var u = String(url || ""); var b = String(body || ""); return (u.indexOf("/graphql/") !== -1 && (u.indexOf("SearchTimeline") !== -1 || u.indexOf("SearchByRawQuery") !== -1)) || (b !== "" && (b.indexOf("SearchTimeline") !== -1 || b.indexOf("SearchByRawQuery") !== -1)); }',
-      'function emit(url, text) { try { window.dispatchEvent(new CustomEvent("xfc-graphql", { detail: { url: String(url || ""), text: String(text || "") } })); } catch (e) {} }',
+      'function emit(url, text, status) { try { window.dispatchEvent(new CustomEvent("xfc-graphql", { detail: { url: String(url || ""), text: String(text || ""), status: Math.floor(Number(status)) || 0 } })); } catch (e) {} }',
       'function emitRequest(url, method, headers, body) { try { window.dispatchEvent(new CustomEvent("xfc-graphql-request", { detail: { url: String(url || ""), method: String(method || "GET"), headers: headers || {}, body: (typeof body === "string" && body) ? body : null } })); } catch (e) {} }',
       'function headersToObject(h) { var out = {}; try { if (!h) return out; if (typeof h.forEach === "function") { h.forEach(function (v, k) { out[String(k)] = String(v); }); return out; } if (typeof h === "object") { for (var k in h) { try { out[String(k)] = String(h[k]); } catch (e) {} } } } catch (e) {} return out; }',
       'var origFetch = window.fetch;',
@@ -127,7 +128,7 @@
       'try { if (typeof input === "string") url = input; else if (input && typeof input.href === "string") url = input.href; else if (input && input.url) url = String(input.url); else if (input) url = String(input); } catch (e) { url = ""; }',
       'try { var reqBody = (init && typeof init.body === "string") ? init.body : ""; if (isSearch(url, reqBody)) { emitRequest(url, (init && init.method) || (input && input.method) || "GET", headersToObject((init && init.headers) || (input && input.headers)), reqBody); } } catch (e) {}',
       'var p = origFetch.apply(this, arguments);',
-      'if (isGql(url)) { try { p.then(function (resp) { try { resp.clone().text().then(function (t) { emit(url, t); }).catch(function () {}); } catch (e) {} }).catch(function () {}); } catch (e) {} }',
+      'if (isGql(url)) { try { p.then(function (resp) { try { var st = resp && resp.status; resp.clone().text().then(function (t) { emit(url, t, st); }).catch(function () {}); } catch (e) {} }).catch(function () {}); } catch (e) {} }',
       'return p;',
       '};',
       '}',
@@ -140,7 +141,7 @@
       'var origSetHeader = proto.setRequestHeader;',
       'proto.open = function (method, url) { try { this.__xfcUrl = String(url || ""); this.__xfcMethod = String(method || "GET"); this.__xfcHeaders = {}; } catch (e) { this.__xfcUrl = ""; } return origOpen.apply(this, arguments); };',
       'if (origSetHeader) { proto.setRequestHeader = function (k, v) { try { if (!this.__xfcHeaders) this.__xfcHeaders = {}; this.__xfcHeaders[String(k)] = String(v); } catch (e) {} return origSetHeader.apply(this, arguments); }; }',
-      'proto.send = function (body) { var xhr = this; var bodyText = (typeof body === "string") ? body : ""; try { if (isSearch(xhr.__xfcUrl, bodyText)) emitRequest(xhr.__xfcUrl, xhr.__xfcMethod || "GET", xhr.__xfcHeaders || {}, bodyText); } catch (e) {} if (isGql(xhr.__xfcUrl)) { xhr.addEventListener("load", function () { try { if (xhr.responseText) emit(xhr.__xfcUrl, xhr.responseText); } catch (e) {} }); } return origSend.apply(this, arguments); };',
+      'proto.send = function (body) { var xhr = this; var bodyText = (typeof body === "string") ? body : ""; try { if (isSearch(xhr.__xfcUrl, bodyText)) emitRequest(xhr.__xfcUrl, xhr.__xfcMethod || "GET", xhr.__xfcHeaders || {}, bodyText); } catch (e) {} if (isGql(xhr.__xfcUrl)) { xhr.addEventListener("load", function () { try { if (xhr.responseText) emit(xhr.__xfcUrl, xhr.responseText, xhr.status); } catch (e) {} }); } return origSend.apply(this, arguments); };',
       '}',
       '} catch (e) {}',
       '} catch (e) {}',
@@ -1251,6 +1252,128 @@
   var CURSOR_DIG_MAX_PAGES = 60;
   var CURSOR_DIG_MAX_FAILURES = 3;
 
+  // ---- Rate limiting (AH-2332 v0.3.21) ----
+  // Live root cause (18 Dec 2026 23:44 GMT console log on v0.3.20):
+  // api.x.com/graphql/.../SearchByRawQuery returned HTTP 429 three
+  // times in one paste, the responses were 429 error payloads, and
+  // the parser correctly yielded 0 tweets — while the dig restart
+  // loop fired six times against the limit with the boundary
+  // unchanged. Rate-limiting is therefore its own pipeline stage,
+  // ahead of parsing: a 429 error payload proves the server refused
+  // the request, not that the response shape changed.
+  var RATE_LIMIT_BACKOFF_BASE_MS = 15000;
+  var RATE_LIMIT_BACKOFF_CAP_MS = 300000;
+  // Minimum spacing between cursor-pagination requests the dig
+  // replays itself (AH-2332): fire-and-forget promise chains could
+  // otherwise hit a throttling X back-to-back.
+  var CURSOR_DIG_PACE_MS = 1500;
+
+  // Bounded GraphQL `errors` messages from a parsed payload (or []):
+  // diagnostics only — status/Download JSON show what X actually
+  // said instead of a guessed shape.
+  function graphqlErrorsOf(payload) {
+    var out = [];
+    try {
+      var errs = payload && payload.errors;
+      if (!Array.isArray(errs)) return out;
+      for (var i = 0; i < errs.length && out.length < 3; i++) {
+        var e = errs[i];
+        var m = (typeof e === 'string') ? e : ((e && (e.message || e.code)) || '');
+        m = String(m || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, 120);
+        if (m) out.push(m);
+      }
+    } catch (e) { /* diagnostics are best-effort */ }
+    return out;
+  }
+
+  // True when a response is an X rate-limit refusal: HTTP 429, a
+  // GraphQL error code 429/88, a rate-limit error message, or a
+  // rate-limit extensions code. `payload` may be parsed JSON or raw
+  // body text (non-JSON 429 bodies carry no errors field).
+  function isRateLimitResponse(status, payload) {
+    if (Math.floor(Number(status)) === 429) return true;
+    try {
+      if (typeof payload === 'string') {
+        return /rate.?limit|too many requests/i.test(payload.slice(0, 4000));
+      }
+      var errs = payload && payload.errors;
+      if (!Array.isArray(errs)) return false;
+      for (var i = 0; i < errs.length; i++) {
+        var e = errs[i];
+        if (!e || typeof e !== 'object') continue;
+        if (Math.floor(Number(e.code)) === 429 || Math.floor(Number(e.code)) === 88) return true;
+        if (/rate.?limit|too many requests/i.test(String(e.message || ''))) return true;
+        var ext = (e.extensions && e.extensions.code) || '';
+        if (/rate.?limit/i.test(String(ext))) return true;
+      }
+    } catch (e) { /* fall through */ }
+    return false;
+  }
+
+  // Exponential backoff after n consecutive rate-limit signals:
+  // 15s, 30s, 60s, 120s, 240s, then the 5-minute cap forever.
+  function rateLimitBackoffMs(consecutive) {
+    var n = Math.floor(Number(consecutive)) || 0;
+    if (n <= 0) return 0;
+    var d = RATE_LIMIT_BACKOFF_BASE_MS * Math.pow(2, n - 1);
+    return d > RATE_LIMIT_BACKOFF_CAP_MS ? RATE_LIMIT_BACKOFF_CAP_MS : Math.floor(d);
+  }
+
+  // Milliseconds to wait before the next self-issued cursor page so
+  // replayed requests keep at least paceMs spacing (0 when already
+  // spaced, or when nothing has been fetched yet this dig).
+  function cursorPacingDelayMs(input) {
+    var o = input || {};
+    var pace = Math.floor(Number(o.paceMs)) || 0;
+    if (pace <= 0) pace = CURSOR_DIG_PACE_MS;
+    var last = Number(o.lastFetchAtMs);
+    var now = Number(o.nowMs);
+    if (!(last > 0) || !(now > 0)) return 0;
+    var wait = pace - (now - last);
+    return wait > 0 ? Math.floor(wait) : 0;
+  }
+
+  // ---- X timeline error state (AH-2332 v0.3.21) ----
+  // X renders "Something went wrong. Try reloading." with a Retry
+  // button when the timeline request failed (often the same
+  // rate-limit refusal). Scrolling against that dead timeline
+  // paginates nothing; recovery clicks Retry first, then reloads,
+  // gated by the same exponential backoff ladder.
+  function isTimelineErrorText(text) {
+    var t = String(text || '');
+    return /something went wrong/i.test(t) && /try reloading/i.test(t);
+  }
+
+  // Recovery decision from prior attempts this visit chain:
+  // first sighting clicks Retry when one exists (else reloads);
+  // every later attempt waits out rateLimitBackoffMs(attempts)
+  // since the last attempt, then reloads.
+  function errorRecoveryDecision(input) {
+    var o = input || {};
+    var attempts = Math.floor(Number(o.attempts)) || 0;
+    if (attempts < 0) attempts = 0;
+    var now = Number(o.nowMs);
+    var last = Number(o.lastAttemptAtMs);
+    if (attempts > 0 && last > 0 && now > 0) {
+      var wait = rateLimitBackoffMs(attempts) - (now - last);
+      if (wait > 0) return { action: 'wait', waitMs: Math.floor(wait) };
+    }
+    if (attempts === 0 && o.hasRetry) return { action: 'click-retry', waitMs: 0 };
+    return { action: 'reload', waitMs: 0 };
+  }
+
+  // Immediate panel line while this load is rate-limited (named
+  // before any streak-based stage warning can appear at reload).
+  function rateLimitWarningText(input) {
+    var o = input || {};
+    var n = Math.floor(Number(o.rateLimitedCount)) || 0;
+    if (n <= 0) return '';
+    var until = o.backedOffUntilISO ? String(o.backedOffUntilISO) : '';
+    return 'X rate-limited this load (HTTP 429 x' + n + ') — dig paused, backing off' +
+      (until ? ' until ' + until : '') +
+      '; search GraphQL responses are rate-limit errors, DOM capture only meanwhile';
+  }
+
   // Build the next-page request from a captured search request
   // template {url, method, headers, body} and a bottom cursor.
   // Variables ride in the POST body JSON (.variables) or the GET
@@ -1313,6 +1436,10 @@
     var o = input || {};
     var stop = function (reason) { return { action: 'stop', reason: reason }; };
     if (o.paused) return stop('aborted-paused');
+    // Rate-limit stop (AH-2332 v0.3.21): a 429 ends the cursor dig
+    // at once — no scroll fallback either, which would paginate
+    // against the same refusal. The visit finishes rate-limited.
+    if (o.rateLimited) return stop('rate-limited');
     var now = Number(o.nowMs);
     var deadline = Number(o.deadlineMs);
     if (deadline > 0 && now > 0 && now >= deadline) return stop('past-deadline');
@@ -1418,7 +1545,25 @@
           return text ? text.slice(0, 400) : null;
         })(),
         capturedDom: Math.max(0, Math.floor(Number(o.capturedDom)) || 0),
-        capturedGraphql: Math.max(0, Math.floor(Number(o.capturedGraphql)) || 0)
+        capturedGraphql: Math.max(0, Math.floor(Number(o.capturedGraphql)) || 0),
+        // Rate-limit evidence (AH-2332 v0.3.21): count, last HTTP
+        // status seen on a GraphQL response, the errors field X
+        // actually sent, and when the limit last bit — Varuna
+        // status shows a 429 storm without a browser screenshot.
+        rateLimited: Math.max(0, Math.floor(Number(gql.rateLimited)) || 0),
+        lastHttpStatus: (function () {
+          var s = Math.floor(Number(gql.lastHttpStatus)) || 0;
+          return s > 0 ? s : null;
+        })(),
+        lastGraphqlErrors: (function () {
+          var errs = gql.lastGraphqlErrors;
+          if (!Array.isArray(errs) || !errs.length) return null;
+          return errs.slice(0, 3).map(function (e) { return String(e).slice(0, 120); });
+        })(),
+        rateLimitedAtISO: (function () {
+          var at = Number(gql.rateLimitedAtMs);
+          return at > 0 ? new Date(at).toISOString() : null;
+        })()
       },
       timerDiagTail: tail
     };
@@ -1515,6 +1660,13 @@
     if (!g.autoRefreshOn) return { allow: false, reason: 'auto-refresh off' };
     if (g.stopped) return { allow: false, reason: 'auto-refresh stopped after 6h hidden, reopen the tab to resume' };
     if (g.paused) return { allow: false, reason: 'paused' };
+    // Rate-limit backoff (AH-2332 v0.3.21): while a 429 backoff is
+    // running, rotation waits — reloading/rotating into X during
+    // the limit only deepens it. The gate-skip retry re-checks on
+    // the next tick, so the deferral ends itself at the deadline.
+    var rlUntil = Number(g.rateLimitedUntilMs);
+    var rlNow = Number(g.nowMs);
+    if (rlUntil > 0 && rlNow > 0 && rlNow < rlUntil) return { allow: false, reason: 'rate-limited backoff' };
     if (g.typing) return { allow: false, reason: 'typing' };
     if (g.composerOpen) return { allow: false, reason: 'composer or modal open' };
     if (g.backfillRunning) {
@@ -2256,9 +2408,14 @@
   // the native fetch before it, or the search page is SSR-rendered
   // so no search fetch exists; other GraphQL ops arriving does NOT
   // count, which mislabeled the v0.3.15-0.3.18 live failure as
-  // parsing); parsing = search-timeline responses reached the parser
-  // but yielded zero tweets (empty bodies, JSON parse failures, or a
-  // response-shape change); delivery = tweets were parsed but none
+  // parsing); rate-limited = the search responses that arrived were
+  // HTTP 429 rate-limit refusals (v0.3.21: the 18 Dec 23:44 GMT
+  // console proof — 429 error payloads parse to zero tweets by
+  // design, so this stage outranks parsing and the parser is not
+  // accused of a shape change it never saw); parsing = search-
+  // timeline responses reached the parser but yielded zero tweets
+  // (empty bodies, JSON parse failures, or a response-shape change);
+  // delivery = tweets were parsed but none
   // were fresh enough to reach the queue while DOM capture kept
   // delivering. '' when no stage is dead. Legacy callers that only
   // supply responsesThisLoad keep the old responses>0 = parsing rule.
@@ -2268,10 +2425,15 @@
     var searchResponses = typeof o.searchResponsesThisLoad !== 'undefined'
       ? (Number(o.searchResponsesThisLoad) || 0)
       : (Number(o.responsesThisLoad) || 0);
+    var rateLimited = Number(o.rateLimitedThisLoad) || 0;
     if (parsed > 0) {
       var freshProvided = typeof o.freshGraphqlThisLoad !== 'undefined';
-      return (freshProvided && !(Number(o.freshGraphqlThisLoad) > 0)) ? 'delivery' : '';
+      if (freshProvided && !(Number(o.freshGraphqlThisLoad) > 0)) {
+        return rateLimited > 0 ? 'rate-limited' : 'delivery';
+      }
+      return '';
     }
+    if (rateLimited > 0) return 'rate-limited';
     if (searchResponses > 0) return 'parsing';
     return 'interception';
   }
@@ -2282,6 +2444,9 @@
     var lead = 'GraphQL capture delivered nothing in ' + z + ' refreshes while DOM capture worked';
     if (stage === 'interception') {
       return lead + ' — interception dead (no search-timeline response reached the hook), backfill only sees the rendered viewport, check SSR capture / hook install';
+    }
+    if (stage === 'rate-limited') {
+      return lead + ' — rate-limited (X returned HTTP 429 rate-limit errors on the search GraphQL request, so responses carried no tweets by design), dig paused with exponential backoff because retrying would deepen the limit';
     }
     if (stage === 'parsing') {
       return lead + ' — parsing dead (search GraphQL responses arrived but yielded 0 tweets), backfill only sees the rendered viewport, check X GraphQL shape change';
@@ -2327,7 +2492,7 @@
   function buildPanelWarnings(input) {
     var o = input || {};
     var out = [];
-    var keys = ['stallWarning', 'captureWarning', 'graphqlWarning', 'backfillWarning', 'deadScrollWarning', 'unmatchedWarning', 'updateWarning', 'timerStallWarning'];
+    var keys = ['stallWarning', 'captureWarning', 'graphqlWarning', 'rateLimitWarning', 'backfillWarning', 'deadScrollWarning', 'unmatchedWarning', 'updateWarning', 'timerStallWarning'];
     for (var i = 0; i < keys.length; i++) {
       var v = o[keys[i]];
       if (typeof v === 'string' && v.trim()) out.push(v);
@@ -2376,6 +2541,12 @@
   // the rotation deadline restarts once in place instead of
   // leaving the hole for the next cycle.
   var BACKFILL_RESTART_MIN_REMAINING_MS = 30000;
+  // In-visit restart cap (AH-2332 v0.3.21): the v0.3.20 live log
+  // showed "restarting dig in place" six times in one visit against
+  // an unchanged boundary — each restart re-scrolled/re-fetched
+  // into the same 429 wall. Restarts now stop after this many per
+  // visit; the next rotation visit digs again (after backoff).
+  var BACKFILL_MAX_RESTARTS = 2;
   // Dwell extension (AH-2328 v0.3.17): live gaps kept forming under
   // v0.3.16 because the rotation deadline abandoned the dig
   // mid-window (aborted-rotation, or one restart then capped/
@@ -2582,7 +2753,7 @@
     return oldestTweetId(list) || best;
   }
 
-  var BACKFILL_OUTCOMES = ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'aborted-rotation', 'aborted-user', 'aborted-paused'];
+  var BACKFILL_OUTCOMES = ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'rate-limited', 'aborted-rotation', 'aborted-user', 'aborted-paused'];
 
   function backfillOutcome(v) {
     var o = String(v || '');
@@ -2784,14 +2955,28 @@
   // evidence under v0.3.16 (gaps still forming after install) showed
   // one restart then a capped/no-more finish still abandoned the
   // window, and the restart re-walked from the top after a scroll
-  // restore, burning the visit. Restarts now loop until the
-  // effective deadline; the hard dwell anchor bounds the loop.
+  // restore, burning the visit. Restarts looped until the
+  // effective deadline — until AH-2332 v0.3.21 capped them per
+  // visit and barred them outright under a 429 backoff (the live
+  // restart loop against the rate limit, boundary unchanged).
   // Gap-closed finishes never restart (nothing left open); aborts
   // never restart (the visit is ending anyway).
   function shouldRestartBackfill(input) {
     var o = input || {};
     var outcome = backfillOutcome(o.outcome);
     if (outcome !== 'no-more' && outcome !== 'capped-tweets' && outcome !== 'capped-time') return false;
+    // Rate-limited (AH-2332 v0.3.21): never restart into a 429
+    // backoff — the restart loop is exactly what deepened the
+    // live limit on 18 Dec. The dig resumes next visit instead.
+    if (o.rateLimited) return false;
+    // Restart cap (AH-2332 v0.3.21): bounded restarts per visit.
+    // Legacy callers without restartCount keep the deadline-only
+    // rule (count defaults to 0, under any positive cap).
+    var maxRestarts = Math.floor(Number(o.maxRestarts)) || 0;
+    if (maxRestarts <= 0) maxRestarts = BACKFILL_MAX_RESTARTS;
+    var restarts = Math.floor(Number(o.restartCount)) || 0;
+    if (restarts < 0) restarts = 0;
+    if (restarts >= maxRestarts) return false;
     var deadline = Number(o.deadlineMs);
     var now = Number(o.nowMs);
     if (!(deadline > 0) || !(now > 0)) return false;
@@ -2827,6 +3012,10 @@
     if (o.paused) return finish('aborted-paused');
     if (o.userScrolled) return finish('aborted-user');
     if (o.navigating) return finish('aborted-rotation');
+    // Rate-limit stop (AH-2332 v0.3.21): X refused the search
+    // request with 429 — stop scrolling against it now; the visit
+    // ends rate-limited and the boundary stays open for next visit.
+    if (o.rateLimited) return finish('rate-limited');
     var now = Number(o.nowMs);
     var deadline = Number(o.deadlineMs);
     if (deadline > 0 && now > 0 && now >= deadline) return finish('aborted-rotation');
@@ -2896,6 +3085,7 @@
     if (outcome === 'capped-tweets') return 'capped at ' + BACKFILL_MAX_NEW + ' new';
     if (outcome === 'capped-time') return n + ' new, time cap (' + Math.round(BACKFILL_TIME_CAP_MS / 1000) + 's)';
     if (outcome === 'no-more') return n + ' new, end of timeline';
+    if (outcome === 'rate-limited') return n + ' new, rate-limited (backed off)';
     if (outcome === 'aborted-rotation') return n + ' new, aborted before refresh';
     if (outcome === 'aborted-user') return n + ' new, stopped (you scrolled)';
     if (outcome === 'aborted-paused') return n + ' new, stopped (paused)';
@@ -2943,7 +3133,7 @@
     var keep = function () { return { deadStreak: streak, warn: streak >= 2, warning: deadScrollWarning(streak) }; };
     if (o.paused || !o.hadSnapshot) return keep();
     var outcome = backfillOutcome(o.outcome);
-    if (outcome === 'aborted-rotation' || outcome === 'aborted-user' || outcome === 'aborted-paused') return keep();
+    if (outcome === 'aborted-rotation' || outcome === 'aborted-user' || outcome === 'aborted-paused' || outcome === 'rate-limited') return keep();
     var steps = Math.floor(Number(o.stepsDone)) || 0;
     if (steps < 0) steps = 0;
     var moved = Math.floor(Number(o.scrollMovedSteps)) || 0;
@@ -2966,6 +3156,7 @@
     var outcome = backfillOutcome(o.outcome);
     var suspicious = !!(o.hadSnapshot && outcome && outcome !== 'gap-closed' &&
       outcome !== 'aborted-rotation' && outcome !== 'aborted-user' && outcome !== 'aborted-paused' &&
+      outcome !== 'rate-limited' &&
       !(Number(o.newCount) > 0));
     if (!suspicious) return { zeroStreak: 0, warn: false, warning: '' };
     streak += 1;
@@ -3058,7 +3249,15 @@
     capturedThisLoadIds: new Set(),
     capturedBySource: { graphql: 0, dom: 0 },
     graphqlStage: '',
-    graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '', searchResponses: 0, operationsSeen: {}, lastDataKeys: [], ssrPayloads: 0, lastSearchUrl: '', lastGraphqlHeaders: null, searchEntries: 0, searchShape: null },
+    graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '', searchResponses: 0, operationsSeen: {}, lastDataKeys: [], ssrPayloads: 0, lastSearchUrl: '', lastGraphqlHeaders: null, searchEntries: 0, searchShape: null, rateLimited: 0, lastHttpStatus: null, lastGraphqlErrors: [], rateLimitedAtMs: null },
+    // Rate-limit backoff horizon (AH-2332 v0.3.21): while now <
+    // this, the dig does not start/continue/restart and rotation
+    // defers at the reload gate. Persisted across reloads below.
+    rateLimitedUntilMs: null,
+    // X error-state recovery attempts (persisted: a reload resets
+    // memory but must not reset the backoff ladder).
+    timelineErrorAttempts: 0,
+    timelineErrorLastAttemptAtMs: null,
     // AH-2328 v0.3.18: last search request X itself made (cursor-dig
     // template), newest bottom cursor seen, widest tick gap this load.
     searchRequestTemplate: null,
@@ -3084,6 +3283,7 @@
       deepestAtStepStart: null,
       countAtStepStart: 0,
       restartedThisVisit: false,
+      restartCount: 0,
       visitDigStartAtMs: null,
       visitPositionsSaved: false,
       scrollerSwitched: false,
@@ -3165,7 +3365,13 @@
     var savedGqlZero = Math.floor(Number(gmGet('graphqlZeroStreak', 0))) || 0;
     state.graphqlZeroStreak = savedGqlZero > 0 ? savedGqlZero : 0;
     var savedGqlStage = String(gmGet('graphqlStage', '') || '');
-    state.graphqlStage = (savedGqlStage === 'interception' || savedGqlStage === 'parsing' || savedGqlStage === 'delivery') ? savedGqlStage : '';
+    state.graphqlStage = (savedGqlStage === 'interception' || savedGqlStage === 'parsing' || savedGqlStage === 'delivery' || savedGqlStage === 'rate-limited') ? savedGqlStage : '';
+    var savedRlUntil = Math.floor(Number(gmGet('rateLimitedUntilMs', 0))) || 0;
+    state.rateLimitedUntilMs = savedRlUntil > Date.now() ? savedRlUntil : null;
+    var savedErrAttempts = Math.floor(Number(gmGet('timelineErrorAttempts', 0))) || 0;
+    state.timelineErrorAttempts = savedErrAttempts > 0 ? savedErrAttempts : 0;
+    var savedErrAt = Math.floor(Number(gmGet('timelineErrorLastAttemptAtMs', 0))) || 0;
+    state.timelineErrorLastAttemptAtMs = savedErrAt > 0 ? savedErrAt : null;
   } catch (e) { state.chunkVisitState = {}; }
 
   // Restore the unsent queue so a reload never silently loses tweets.
@@ -3684,6 +3890,14 @@
     state.lastCaptureAtMs = state.lastCaptureAt.getTime();
     gmSet('lastCaptureAtMs', state.lastCaptureAtMs);
     state.lastCaptureSource = source;
+    // A live capture proves the timeline is back: reset the X
+    // error-state recovery ladder (AH-2332 v0.3.21).
+    if (state.timelineErrorAttempts > 0) {
+      state.timelineErrorAttempts = 0;
+      state.timelineErrorLastAttemptAtMs = null;
+      gmSet('timelineErrorAttempts', 0);
+      gmSet('timelineErrorLastAttemptAtMs', 0);
+    }
     log('captured', fresh.length, 'new tweets via', source, '| queued:', state.queue.length);
     updatePanel();
     scheduleFlush(0);
@@ -3705,7 +3919,50 @@
     } catch (e) { /* diagnostics are best-effort */ }
   }
 
-  function handleTimelineJson(json, sourceUrl) {
+  // Rate-limit signal bookkeeping (AH-2332 v0.3.21): every
+  // intercepted GraphQL response lands here with its HTTP status
+  // and parsed payload (or raw text when JSON parsing failed).
+  // Records the errors field + status into diagnostics always;
+  // on a 429-class refusal it also counts the hit and pushes the
+  // backoff horizon (dig stops, restarts barred, rotation defers
+  // at the gate, nextReloadAt pushed out). Returns true when the
+  // response was a rate-limit refusal.
+  function noteRateLimitSignal(status, payload) {
+    var st = Math.floor(Number(status)) || 0;
+    try {
+      if (st > 0) state.graphqlStats.lastHttpStatus = st;
+      var errs = graphqlErrorsOf(payload);
+      if (errs.length) state.graphqlStats.lastGraphqlErrors = errs;
+    } catch (e) { /* diagnostics are best-effort */ }
+    var limited = false;
+    try { limited = isRateLimitResponse(status, payload); } catch (e) { limited = false; }
+    if (!limited) return false;
+    state.graphqlStats.rateLimited += 1;
+    state.graphqlStats.rateLimitedAtMs = Date.now();
+    var delay = rateLimitBackoffMs(state.graphqlStats.rateLimited);
+    var until = state.graphqlStats.rateLimitedAtMs + delay;
+    if (!state.rateLimitedUntilMs || until > state.rateLimitedUntilMs) {
+      state.rateLimitedUntilMs = until;
+    }
+    gmSet('rateLimitedUntilMs', state.rateLimitedUntilMs);
+    if (state.nextReloadAt && state.rateLimitedUntilMs > state.nextReloadAt) {
+      state.nextReloadAt = state.rateLimitedUntilMs;
+    }
+    var errsNow = state.graphqlStats.lastGraphqlErrors || [];
+    log('graphql rate-limited (HTTP ' + (st || 429) + (errsNow.length ? ', errors: ' + errsNow.join('; ') : '') +
+      '); dig backing off ' + Math.round(delay / 1000) + 's, no restart into the limit');
+    return true;
+  }
+
+  function isRateLimitedNow() {
+    return !!(state.rateLimitedUntilMs && Date.now() < state.rateLimitedUntilMs);
+  }
+
+  function handleTimelineJson(json, sourceUrl, status) {
+    // 429-class refusals are noted before parsing (AH-2332
+    // v0.3.21): the parser correctly yields 0 tweets from them,
+    // and the stage diagnosis must name rate-limiting, not parsing.
+    try { noteRateLimitSignal(status, json); } catch (e) { /* best-effort */ }
     var q = currentQuery();
     var parsed;
     try { parsed = parseTimelineJson(json, q); } catch (e) { log('parse error', e); return; }
@@ -3740,11 +3997,23 @@
     ingestTweets(parsed.tweets, 'graphql');
   }
 
-  function handleTimelineText(text, sourceUrl) {
-    if (!text) return;
+  function handleTimelineText(text, sourceUrl, status) {
+    if (!text) {
+      // Empty body on a 429 still proves the refusal (v0.3.21).
+      if (Math.floor(Number(status)) === 429) {
+        try { noteRateLimitSignal(status, null); } catch (e) { /* best-effort */ }
+      }
+      return;
+    }
     var json;
-    try { json = JSON.parse(text); } catch (e) { state.graphqlStats.parseFailures += 1; return; }
-    handleTimelineJson(json, sourceUrl);
+    try { json = JSON.parse(text); } catch (e) {
+      state.graphqlStats.parseFailures += 1;
+      // Non-JSON bodies: HTTP 429 / "too many requests" text is a
+      // rate-limit refusal, not a parse failure (AH-2332 v0.3.21).
+      try { noteRateLimitSignal(status, text); } catch (e2) { /* best-effort */ }
+      return;
+    }
+    handleTimelineJson(json, sourceUrl, status);
   }
 
   // Cursor-dig template capture (AH-2328 v0.3.18): serialize any
@@ -3905,7 +4174,7 @@
             state.graphqlStats.requests += 1;
             if (typeof detail.url === 'string' && detail.url) state.graphqlStats.lastUrl = detail.url;
             try { noteGraphqlOperation(detail.url); } catch (e) { /* diagnostics best-effort */ }
-            handleTimelineText(detail.text, detail.url);
+            handleTimelineText(detail.text, detail.url, detail.status);
           }
         } catch (e) { /* a bad payload never breaks the page hook */ }
       });
@@ -4047,7 +4316,8 @@
             } catch (e) { /* headers are best-effort */ }
             p.then(function (resp) {
               try {
-                resp.clone().text().then(function (t) { handleTimelineText(t, url); }).catch(function () { /* ignore */ });
+                var respStatus = resp && resp.status;
+                resp.clone().text().then(function (t) { handleTimelineText(t, url, respStatus); }).catch(function () { /* ignore */ });
               } catch (e) { /* ignore */ }
             }).catch(function () { /* network error is the page's problem */ });
           }
@@ -4092,8 +4362,9 @@
           try { if (typeof noteGraphqlOperation === 'function') noteGraphqlOperation(xhr.__xfcUrl); } catch (e) { /* ignore */ }
           xhr.addEventListener('load', function () {
             try {
-              if (xhr.responseText) handleTimelineText(xhr.responseText, xhr.__xfcUrl);
-              else if (xhr.response && typeof xhr.response === 'object') handleTimelineJson(xhr.response, xhr.__xfcUrl);
+              if (xhr.responseText) handleTimelineText(xhr.responseText, xhr.__xfcUrl, xhr.status);
+              else if (xhr.__xfcUrl && Math.floor(Number(xhr.status)) === 429) handleTimelineText('', xhr.__xfcUrl, xhr.status);
+              else if (xhr.response && typeof xhr.response === 'object') handleTimelineJson(xhr.response, xhr.__xfcUrl, xhr.status);
             } catch (e) { /* ignore */ }
           });
         }
@@ -4501,6 +4772,75 @@
     });
   }
 
+  // X timeline error state (AH-2332 v0.3.21): "Something went
+  // wrong. Try reloading." with a Retry button means the timeline
+  // request failed — scrolling it paginates a dead timeline. Detect
+  // it (error text present AND no rendered tweet cells), then
+  // recover on the backoff ladder: click Retry once, reload after
+  // that, each attempt gated by exponential backoff. Attempts are
+  // persisted so a recovery reload cannot reset the ladder into a
+  // reload loop; a fresh capture resets it (see ingestTweets).
+  function findRetryControl() {
+    try {
+      var els = document.querySelectorAll('button, a, [role="button"]');
+      for (var i = 0; i < els.length; i++) {
+        var t = '';
+        try { t = String(els[i].textContent || '').replace(/^\s+|\s+$/g, ''); } catch (e) { continue; }
+        if (/^retry$/i.test(t)) return els[i];
+      }
+    } catch (e) { /* no DOM, no recovery */ }
+    return null;
+  }
+
+  function timelineErrorVisible() {
+    try {
+      if (!document.body) return false;
+      var cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
+      if (cells && cells.length) return false;
+      var main = document.querySelector('main') || document.body;
+      var t = String(main.textContent || '');
+      if (t.length > 20000) t = t.slice(0, 20000);
+      return isTimelineErrorText(t);
+    } catch (e) { return false; }
+  }
+
+  // Returns true when the dead error state is showing (caller must
+  // not scroll/dig against it this tick). Acts at most once per
+  // backoff window: first a Retry click when one exists, else a
+  // reload; later attempts wait out the ladder, then reload.
+  function maybeRecoverTimelineError() {
+    try {
+      if (settings.paused) return false;
+      if (!timelineErrorVisible()) return false;
+      var retry = findRetryControl();
+      var decision = errorRecoveryDecision({
+        attempts: state.timelineErrorAttempts,
+        lastAttemptAtMs: state.timelineErrorLastAttemptAtMs,
+        nowMs: Date.now(),
+        hasRetry: !!retry
+      });
+      if (decision.action === 'wait') {
+        log('timeline error state: recovery backing off ' + Math.round(decision.waitMs / 1000) + 's (attempt ' + state.timelineErrorAttempts + ')');
+        return true;
+      }
+      state.timelineErrorAttempts = (state.timelineErrorAttempts || 0) + 1;
+      state.timelineErrorLastAttemptAtMs = Date.now();
+      gmSet('timelineErrorAttempts', state.timelineErrorAttempts);
+      gmSet('timelineErrorLastAttemptAtMs', state.timelineErrorLastAttemptAtMs);
+      log('timeline error state detected (Something went wrong); recovery attempt ' +
+        state.timelineErrorAttempts + ': ' + decision.action);
+      setRefreshLog('X timeline error; recovering (' + decision.action + ', attempt ' + state.timelineErrorAttempts + ')');
+      if (decision.action === 'click-retry' && retry) {
+        try { retry.click(); } catch (e) { /* reload path below on next sighting */ }
+      } else {
+        try { pageWindow().location.reload(); } catch (e) {
+          try { window.location.reload(); } catch (e2) { /* reload unavailable */ }
+        }
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   // Cursor-pagination dig (AH-2328 v0.3.18): walk older pages by
   // replaying X's own search request with the bottom cursor, instead
   // of scrolling. Fetch-driven, so a hidden tab's throttled timers
@@ -4517,6 +4857,7 @@
     bf.digMode = 'cursor';
     var pages = 0;
     var failures = 0;
+    var lastFetchAtMs = 0;
     var prevCursor = null;
     var cursor = state.lastBottomCursor || '';
     var host = pageWindow();
@@ -4529,6 +4870,13 @@
       bf.cursorStopReason = reason;
       if (!bf.running) return;
       if (bf.gapHit) { finishBackfill('gap-closed'); return; }
+      // Rate-limited (AH-2332 v0.3.21): the visit ends here — a
+      // scroll fallback would paginate against the same 429 wall.
+      if (reason === 'rate-limited') {
+        log('backfill cursor dig stopped: rate-limited | pages', pages, '| failures', failures, '| backing off, no scroll fallback');
+        finishBackfill('rate-limited');
+        return;
+      }
       bf.digMode = pages > 0 ? 'cursor+scroll' : 'scroll';
       log('backfill cursor dig stopped:', reason, '| pages', pages, '| failures', failures, '| scrolling for the rest of the visit');
       scheduleBackfillTick();
@@ -4537,6 +4885,7 @@
       if (!alive()) { endCursorDig('stopped'); return; }
       var decision = cursorDigDecision({
         paused: settings.paused,
+        rateLimited: isRateLimitedNow(),
         nowMs: Date.now(),
         deadlineMs: bfDeadline(bf),
         gapHit: bf.gapHit,
@@ -4549,7 +4898,16 @@
       if (decision.action === 'stop') { endCursorDig(decision.reason); return; }
       var req = buildCursorPageRequest(state.searchRequestTemplate, cursor);
       if (!req) { endCursorDig('no-template'); return; }
+      // Pacing (AH-2332 v0.3.21): self-issued cursor pages keep at
+      // least CURSOR_DIG_PACE_MS spacing — the promise chain would
+      // otherwise fire the next page the instant the last resolves.
+      var paceWait = cursorPacingDelayMs({ lastFetchAtMs: lastFetchAtMs, nowMs: Date.now() });
+      if (paceWait > 0) {
+        setTimeout(function () { if (alive()) step(); }, paceWait);
+        return;
+      }
       prevCursor = cursor;
+      lastFetchAtMs = Date.now();
       var p;
       try {
         p = host.fetch(req.url, {
@@ -4565,9 +4923,18 @@
         return;
       }
       Promise.resolve(p).then(function (resp) {
+        // 429 stop (AH-2332 v0.3.21): note the signal and end the
+        // dig at once — retrying into the limit (the old failures
+        // budget loop) only deepens it. Null text marks "handled".
+        if (resp && Math.floor(Number(resp.status)) === 429) {
+          try { noteRateLimitSignal(resp.status, null); } catch (e) { /* best-effort */ }
+          endCursorDig('rate-limited');
+          return null;
+        }
         if (!resp || resp.ok === false) throw new Error('cursor page request rejected');
         return resp.text();
       }).then(function (text) {
+        if (text === null || text === undefined) return;
         if (!alive()) return;
         pages += 1;
         bf.cursorPagesFetched = pages;
@@ -4598,6 +4965,14 @@
     if (bf.initialGapClosed) {
       log('backfill: gap already closed by the initial capture for chunk', bf.chunkKey, '(' + bf.snapshotSize + ' seen ids); no scrolling needed');
       finishBackfill('gap-closed');
+      return;
+    }
+    // Rate-limit backoff (AH-2332 v0.3.21): never start a dig into
+    // a running 429 backoff — the visit ends rate-limited (boundary
+    // stays open) and the next rotation visit digs after the pause.
+    if (isRateLimitedNow()) {
+      log('backfill: rate-limited backoff running; dig not started for chunk', bf.chunkKey);
+      finishBackfill('rate-limited');
       return;
     }
     bf.running = true;
@@ -4668,6 +5043,15 @@
     var bf = state.backfill;
     bf.timer = null;
     if (!bf.running) return;
+    // Dead error timeline (AH-2332 v0.3.21): recover (Retry/reload
+    // on backoff) instead of scrolling a timeline X refuses to
+    // paginate. The dig idles while the error state shows; the
+    // deadline still bounds the visit if recovery never lands.
+    if (maybeRecoverTimelineError()) {
+      bf.lastStepAtMs = Date.now();
+      scheduleBackfillTick(5000);
+      return;
+    }
     var now = Date.now();
     // Render-settle gate (AH-2328): the previous scroll step counts
     // only once X has fetched+rendered the next page — deepest
@@ -4718,6 +5102,7 @@
       userScrolled: bf.userScrolled,
       navigating: !!(state.navigating || state.reloadPending),
       paused: settings.paused,
+      rateLimited: isRateLimitedNow(),
       typing: isUserTyping(),
       composerOpen: isComposerOrModalOpen()
     });
@@ -4823,17 +5208,20 @@
     if (shouldRestartBackfill({
       outcome: outcome,
       restarted: bf.restartedThisVisit,
+      restartCount: bf.restartCount || 0,
+      rateLimited: isRateLimitedNow(),
       deadlineMs: bfDeadline(bf),
       nowMs: Date.now()
     })) {
       bf.restartedThisVisit = true;
+      bf.restartCount = (bf.restartCount || 0) + 1;
       bf.started = false;
       bf.status = 'idle';
       bf.phase = 'initial';
       bf.outcome = null;
       bf.awaitingRender = false;
       bf.renderWaitStartMs = null;
-      log('backfill: restarting dig in place after', outcome, 'for chunk', bf.chunkKey, '(boundary', bf.boundaryId || '-', ')');
+      log('backfill: restarting dig in place after', outcome, 'for chunk', bf.chunkKey, '(restart ' + bf.restartCount + '/' + BACKFILL_MAX_RESTARTS + ', boundary', bf.boundaryId || '-', ')');
       scheduleBackfillStart();
       updatePanel();
       return;
@@ -4841,6 +5229,7 @@
     if (wasRunning) restoreBackfillScroll();
     bf.visitDigStartAtMs = null;
     bf.visitPositionsSaved = false;
+    bf.restartCount = 0;
     var summary = {
       outcome: outcome,
       newCount: bf.newCount,
@@ -4935,6 +5324,7 @@
     bf.deepestAtStepStart = null;
     bf.countAtStepStart = 0;
     bf.restartedThisVisit = false;
+    bf.restartCount = 0;
     bf.cursorDigToken = (bf.cursorDigToken || 0) + 1;
     bf.cursorDigRunning = false;
     bf.visitDigStartAtMs = null;
@@ -4979,6 +5369,7 @@
     bf.awaitingRender = false;
     bf.renderWaitStartMs = null;
     bf.restartedThisVisit = false;
+    bf.restartCount = 0;
     bf.gapHit = false;
     bf.closeAnchored = false;
     bf.closingIds = null;
@@ -4986,6 +5377,13 @@
     bf.status = 'idle';
     bf.visitDigStartAtMs = null;
     bf.visitPositionsSaved = false;
+    // Rate-limit backoff (AH-2332 v0.3.21): becoming visible does
+    // not restart a dig into a running 429 pause.
+    if (isRateLimitedNow()) {
+      log('backfill: tab visible but rate-limited backoff running; unclosed backfill stays parked for chunk', bf.chunkKey);
+      updatePanel();
+      return;
+    }
     scheduleBackfillStart();
     log('backfill: tab visible again; re-running unclosed backfill for chunk', bf.chunkKey, '(boundary', bf.boundaryId || '-', ')');
     updatePanel();
@@ -5095,6 +5493,7 @@
       freshGraphqlThisLoad: state.capturedBySource.graphql,
       responsesThisLoad: state.graphqlStats.responses,
       searchResponsesThisLoad: state.graphqlStats.searchResponses,
+      rateLimitedThisLoad: state.graphqlStats.rateLimited,
       requestsThisLoad: state.graphqlStats.requests,
       hookInstalled: state.graphqlStats.hookInstalled,
       domCapturedThisLoad: state.capturedBySource.dom,
@@ -5178,6 +5577,10 @@
     // Per-chunk backfill state dirtied by captures persists on this
     // tick (and at backfill finish / before navigation / unload).
     persistChunkVisitStateIfDirty();
+    // X error state (AH-2332 v0.3.21): recover even when no dig is
+    // running — Retry click / backed-off reload instead of leaving
+    // a dead timeline on screen until the next rotation reload.
+    maybeRecoverTimelineError();
     // Navigation watchdog (AH-2277): if a navigation/reload set its
     // flags but no page load followed within NAV_WATCHDOG_MS, the
     // navigation did not land (e.g. sandbox location.href no-op).
@@ -5228,6 +5631,7 @@
       composerOpen: isComposerOrModalOpen(),
       backfillRunning: !!(state.backfill && state.backfill.running),
       backfillDeadlineMs: state.backfill ? bfDeadline(state.backfill) : 0,
+      rateLimitedUntilMs: state.rateLimitedUntilMs,
       nowMs: now
     });
     if (!gate.allow) {
@@ -5408,7 +5812,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus || null, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitedAtISO: state.graphqlStats.rateLimitedAtMs ? new Date(state.graphqlStats.rateLimitedAtMs).toISOString() : null, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -5574,6 +5978,10 @@
         stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
         captureWarning: captureHealthWarning(state.zeroCaptureStreak),
         graphqlWarning: graphqlHealthWarning(state.graphqlZeroStreak, state.graphqlStage),
+        rateLimitWarning: rateLimitWarningText({
+          rateLimitedCount: state.graphqlStats.rateLimited,
+          backedOffUntilISO: isRateLimitedNow() && state.rateLimitedUntilMs ? new Date(state.rateLimitedUntilMs).toISOString() : ''
+        }),
         backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
         deadScrollWarning: deadScrollWarning(state.backfillDeadStreak),
         unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,

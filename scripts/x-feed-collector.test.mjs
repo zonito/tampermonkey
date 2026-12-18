@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.20, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.20/);
+test('header: search pages only, v0.3.21, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.21/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.20(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.19(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.18(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.17(\s|$)/);
@@ -396,7 +397,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.20');
+  assert.equal(payload.version, '0.3.21');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -551,7 +552,7 @@ test('AH-2324 wiring: page-realm hook first, direct patch as fallback', () => {
   assert.match(src, /addEventListener\('xfc-graphql'/);
   assert.match(src, /if \(installPageRealmHook\(host\)\) return;/);
   assert.match(src, /installDirectPatch\(host\)/);
-  assert.match(src, /handleTimelineText\(detail\.text, detail\.url\)/);
+  assert.match(src, /handleTimelineText\(detail\.text, detail\.url, detail\.status\)/, 'page-hook listener forwards HTTP status (v0.3.21)');
   const icOrder = src.slice(src.indexOf('function installInterceptors()'), src.indexOf('function installDirectPatch(host)'));
   assert.ok(icOrder.indexOf('installDirectPatch(host)') !== -1 && icOrder.indexOf('installPageRealmHook(host)') !== -1 &&
     icOrder.indexOf('installDirectPatch(host)') < icOrder.indexOf('installPageRealmHook(host)'),
@@ -1093,11 +1094,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.20');
+  assert.equal(P.SCRIPT_VERSION, '0.3.21');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.20', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.20');
+  assert.equal(P.formatVersionLabel(), 'v0.3.21', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.21');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1188,7 +1189,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.20');
+  assert.equal(P.parseScriptVersion(src), '0.3.21');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -1495,7 +1496,7 @@ test('AH-2289: backfill decision — gap, caps, rotation deadline, typing wait, 
   assert.equal(P.BACKFILL_ROTATION_BUFFER_MS, 10000);
   assert.equal(P.BACKFILL_FALLBACK_WINDOW_MS, 120000);
   assert.equal(P.CHUNK_SEEN_IDS_MAX, 500);
-  assert.deepEqual(P.BACKFILL_OUTCOMES, ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'aborted-rotation', 'aborted-user', 'aborted-paused']);
+  assert.deepEqual(P.BACKFILL_OUTCOMES, ['gap-closed', 'capped-tweets', 'capped-time', 'no-more', 'rate-limited', 'aborted-rotation', 'aborted-user', 'aborted-paused']);
   const base = { newCount: 0, activeMs: 0, nowMs: 100000, deadlineMs: 0, snapshotHit: false, noProgressSteps: 0, userScrolled: false, navigating: false, paused: false, typing: false, composerOpen: false };
   const dec = (over) => P.decideBackfillStep({ ...base, ...over });
   assert.deepEqual(dec({}), { action: 'scroll', outcome: null, newCount: 0 });
@@ -2967,4 +2968,165 @@ test('AH-2328 v0.3.18 wiring: hook captures search requests, dig runs cursor-fir
   assert.match(src, /diagnostics: currentVisitDiagnostics\(\)/, 'batches carry visit diagnostics');
   assert.match(src, /state\.maxTickGapThisLoadMs = thisGap;/, 'widest tick gap tracked');
   assert.match(src, /visibilityChangedDuringDig = true/, 'mid-dig visibility flips recorded');
+});
+
+// --- AH-2332 v0.3.21: HTTP 429 rate-limit stage + backoff ---
+// Live root cause (18 Dec 2026 23:44 GMT console log on v0.3.20):
+// SearchByRawQuery returned HTTP 429 three times in one paste and
+// the dig restarted six times in one visit against an unchanged
+// boundary. The 429 error payloads parse to 0 tweets correctly —
+// the failure was restart-looping into the limit, not the parser.
+
+test('AH-2332 v0.3.21: 429 error-payload fixture — parser yields 0, stage names rate-limited, never parsing-dead', () => {
+  const payload429 = { errors: [{ message: 'Rate limit exceeded', code: 88 }] };
+  const parsed = P.parseTimelineJson(payload429, '$CBRS');
+  assert.equal(parsed.tweets.length, 0, 'a 429 error payload carries no tweets (parser is correct)');
+  assert.equal(P.isRateLimitResponse(429, payload429), true, 'HTTP 429 is a rate-limit refusal');
+  assert.equal(P.isRateLimitResponse(200, payload429), true, 'errors[] rate-limit code/message counts even on 200');
+  assert.equal(P.isRateLimitResponse(429, null), true, 'bare 429 status counts');
+  assert.equal(P.isRateLimitResponse(200, { errors: [{ message: 'Too Many Requests' }] }), true);
+  assert.equal(P.isRateLimitResponse(503, 'Too Many Requests'), true, 'raw-text 429-class body counts');
+  assert.equal(P.isRateLimitResponse(200, searchTimelineJson()), false, 'a normal search payload is not a refusal');
+  assert.deepEqual(P.graphqlErrorsOf(payload429), ['Rate limit exceeded'], 'errors field extracted for diagnostics');
+  assert.deepEqual(P.graphqlErrorsOf({}), []);
+  assert.deepEqual(P.graphqlErrorsOf(null), []);
+
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, searchResponsesThisLoad: 0, rateLimitedThisLoad: 1 }), 'rate-limited',
+    '429 responses name the rate-limited stage, not interception');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, searchResponsesThisLoad: 3, rateLimitedThisLoad: 2 }), 'rate-limited',
+    'rate-limited outranks parsing when the arrived responses were refusals');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, searchResponsesThisLoad: 3, rateLimitedThisLoad: 0 }), 'parsing',
+    'genuine zero-tweet responses still name parsing');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5, freshGraphqlThisLoad: 2, rateLimitedThisLoad: 1 }), '',
+    'delivered tweets stay healthy even if an earlier page was refused');
+
+  const warning = P.graphqlHealthWarning(3, 'rate-limited');
+  assert.match(warning, /rate-limited \(X returned HTTP 429 rate-limit errors/);
+  assert.doesNotMatch(warning, /parsing dead/, 'the panel must not accuse the parser under a 429');
+  assert.match(warning, /backing off|backoff/);
+
+  const held = P.evaluateGraphqlHealth({
+    zeroStreak: 1, graphqlTweetsThisLoad: 0, freshGraphqlThisLoad: 0,
+    searchResponsesThisLoad: 0, rateLimitedThisLoad: 3, domCapturedThisLoad: 6, paused: false
+  });
+  assert.equal(held.stage, 'rate-limited');
+  assert.equal(held.zeroStreak, 2);
+  assert.equal(held.warn, true);
+  assert.doesNotMatch(held.warning, /parsing dead/);
+});
+
+test('AH-2332 v0.3.21: exponential backoff ladder, restart cap, pacing, rate-limited dig stops', () => {
+  assert.equal(P.RATE_LIMIT_BACKOFF_BASE_MS, 15000);
+  assert.equal(P.rateLimitBackoffMs(0), 0);
+  assert.equal(P.rateLimitBackoffMs(1), 15000);
+  assert.equal(P.rateLimitBackoffMs(2), 30000);
+  assert.equal(P.rateLimitBackoffMs(3), 60000);
+  assert.equal(P.rateLimitBackoffMs(4), 120000);
+  assert.equal(P.rateLimitBackoffMs(5), 240000);
+  assert.equal(P.rateLimitBackoffMs(6), P.RATE_LIMIT_BACKOFF_CAP_MS, 'capped at 5 minutes');
+  assert.equal(P.rateLimitBackoffMs(99), P.RATE_LIMIT_BACKOFF_CAP_MS);
+
+  const base = { outcome: 'no-more', deadlineMs: 100000, nowMs: 40000 };
+  assert.equal(P.BACKFILL_MAX_RESTARTS, 2);
+  assert.equal(P.shouldRestartBackfill({ ...base, restartCount: 0 }), true);
+  assert.equal(P.shouldRestartBackfill({ ...base, restartCount: 1 }), true);
+  assert.equal(P.shouldRestartBackfill({ ...base, restartCount: 2 }), false, 'restart cap reached: the loop stops (v0.3.20 live log showed six)');
+  assert.equal(P.shouldRestartBackfill({ ...base, restartCount: 6 }), false);
+  assert.equal(P.shouldRestartBackfill({ ...base, restartCount: 0, rateLimited: true }), false, 'never restart into a 429 backoff');
+  assert.equal(P.shouldRestartBackfill({ ...base, outcome: 'rate-limited' }), false, 'a rate-limited finish never restarts');
+
+  assert.equal(P.CURSOR_DIG_PACE_MS, 1500);
+  assert.equal(P.cursorPacingDelayMs({ lastFetchAtMs: 0, nowMs: 5000 }), 0, 'first page unfenced');
+  assert.equal(P.cursorPacingDelayMs({ lastFetchAtMs: 10000, nowMs: 11000 }), 500, 'second page waits out the spacing');
+  assert.equal(P.cursorPacingDelayMs({ lastFetchAtMs: 10000, nowMs: 11500 }), 0);
+  assert.equal(P.cursorPacingDelayMs({}), 0);
+
+  const stepBase = { newCount: 0, activeMs: 0, nowMs: 1000, deadlineMs: 0, boundaryHit: false, noProgressSteps: 0, userScrolled: false, navigating: false, paused: false, typing: false, composerOpen: false };
+  assert.deepEqual(P.decideBackfillStep({ ...stepBase, rateLimited: true }), { action: 'finish', outcome: 'rate-limited', newCount: 0 },
+    'scroll dig stops on 429 instead of scrolling the refusal');
+  assert.equal(P.formatBackfillLabel({ status: 'done', outcome: 'rate-limited', newCount: 4 }), '4 new, rate-limited (backed off)');
+  assert.equal(P.evaluateBackfillHealth({ zeroStreak: 3, outcome: 'rate-limited', newCount: 0, hadSnapshot: true, paused: false }).zeroStreak, 0,
+    'a rate-limited visit is not layout-change evidence');
+  assert.equal(P.evaluateDeadScrollHealth({ deadStreak: 3, outcome: 'rate-limited', stepsDone: 5, scrollMovedSteps: 0, hadSnapshot: true, paused: false }).deadStreak, 3,
+    'a rate-limited visit proves nothing about the scroll path');
+
+  const curBase = { paused: false, nowMs: 1000, deadlineMs: 0, gapHit: false, newCount: 0, pagesFetched: 0, failures: 0, cursor: 'c1', prevCursor: null };
+  assert.deepEqual(P.cursorDigDecision({ ...curBase, rateLimited: true }), { action: 'stop', reason: 'rate-limited' },
+    'cursor dig stops on 429 with no scroll fallback');
+  assert.deepEqual(P.evaluateReloadGate({ autoRefreshOn: true, paused: false, stopped: false, typing: false, composerOpen: false, backfillRunning: false, rateLimitedUntilMs: 20000, nowMs: 10000 }),
+    { allow: false, reason: 'rate-limited backoff' }, 'rotation defers behind the backoff horizon');
+  assert.equal(P.evaluateReloadGate({ autoRefreshOn: true, paused: false, stopped: false, typing: false, composerOpen: false, backfillRunning: false, rateLimitedUntilMs: 20000, nowMs: 25000 }).allow, true,
+    'rotation resumes once the backoff horizon passes');
+});
+
+test('AH-2332 v0.3.21: X error-state detection and backed-off recovery decision', () => {
+  assert.equal(P.isTimelineErrorText('Something went wrong. Try reloading.'), true);
+  assert.equal(P.isTimelineErrorText('prefix Something went wrong. Try reloading. suffix'), true);
+  assert.equal(P.isTimelineErrorText('Something went wrong.'), false, 'both halves of the X error text are required');
+  assert.equal(P.isTimelineErrorText('Try reloading the page'), false);
+  assert.equal(P.isTimelineErrorText(''), false);
+  assert.equal(P.isTimelineErrorText(null), false);
+
+  assert.deepEqual(P.errorRecoveryDecision({ attempts: 0, lastAttemptAtMs: 0, nowMs: 1000, hasRetry: true }),
+    { action: 'click-retry', waitMs: 0 }, 'first sighting clicks Retry');
+  assert.deepEqual(P.errorRecoveryDecision({ attempts: 0, lastAttemptAtMs: 0, nowMs: 1000, hasRetry: false }),
+    { action: 'reload', waitMs: 0 }, 'no Retry control: reload immediately');
+  assert.deepEqual(P.errorRecoveryDecision({ attempts: 1, lastAttemptAtMs: 10000, nowMs: 15000, hasRetry: true }),
+    { action: 'wait', waitMs: 10000 }, 'second attempt waits out the 15s rung');
+  assert.deepEqual(P.errorRecoveryDecision({ attempts: 1, lastAttemptAtMs: 10000, nowMs: 30000, hasRetry: true }),
+    { action: 'reload', waitMs: 0 }, 'after the wait, reload (Retry already tried)');
+  assert.deepEqual(P.errorRecoveryDecision({ attempts: 2, lastAttemptAtMs: 10000, nowMs: 20000, hasRetry: false }),
+    { action: 'wait', waitMs: 20000 }, 'ladder doubles: 30s rung after attempt 2');
+});
+
+test('AH-2332 v0.3.21: rate-limit diagnostics ride visit diagnostics; panel line names the stage immediately', () => {
+  const d = P.buildVisitDiagnostics({
+    graphql: {
+      rateLimited: 3, lastHttpStatus: 429, lastGraphqlErrors: ['Rate limit exceeded'],
+      rateLimitedAtMs: 1760000000000, tweets: 0, responses: 3
+    }
+  });
+  assert.equal(d.graphql.rateLimited, 3);
+  assert.equal(d.graphql.lastHttpStatus, 429);
+  assert.deepEqual(d.graphql.lastGraphqlErrors, ['Rate limit exceeded']);
+  assert.equal(d.graphql.rateLimitedAtISO, new Date(1760000000000).toISOString());
+
+  const empty = P.buildVisitDiagnostics({});
+  assert.equal(empty.graphql.rateLimited, 0);
+  assert.equal(empty.graphql.lastHttpStatus, null);
+  assert.equal(empty.graphql.lastGraphqlErrors, null);
+  assert.equal(empty.graphql.rateLimitedAtISO, null);
+
+  assert.equal(P.rateLimitWarningText({ rateLimitedCount: 0 }), '');
+  const line = P.rateLimitWarningText({ rateLimitedCount: 2, backedOffUntilISO: '2026-12-18T23:50:00.000Z' });
+  assert.match(line, /X rate-limited this load \(HTTP 429 x2\)/);
+  assert.match(line, /until 2026-12-18T23:50:00\.000Z/);
+  assert.doesNotMatch(line, /parsing dead/);
+  assert.deepEqual(P.buildPanelWarnings({ rateLimitWarning: line }), [line], 'panel warnings carry the immediate rate-limit line');
+});
+
+test('AH-2332 v0.3.21 wiring: status through both hooks, dig stops/pacing, recovery, rotation gate, exports', () => {
+  const hookSrc = P.buildPageHookSource();
+  assert.match(hookSrc, /status: Math\.floor\(Number\(status\)\)/, 'page hook emits the HTTP status');
+  assert.match(hookSrc, /resp\.status/, 'page-hook fetch wrapper reads resp.status');
+  assert.match(hookSrc, /xhr\.status/, 'page-hook XHR wrapper reads xhr.status');
+  assert.match(src, /handleTimelineText\(t, url, respStatus\)/, 'direct fetch patch passes resp.status through');
+  assert.match(src, /handleTimelineText\(xhr\.responseText, xhr\.__xfcUrl, xhr\.status\)/, 'direct XHR patch passes xhr.status through');
+  assert.match(src, /handleTimelineText\(detail\.text, detail\.url, detail\.status\)/, 'page-hook listener forwards detail.status');
+  assert.match(src, /function noteRateLimitSignal\(status, payload\)/, 'rate-limit signal bookkeeping present');
+  assert.match(src, /noteRateLimitSignal\(status, json\)/, 'parsed payloads noted before parse-stage counting');
+  assert.match(src, /rateLimitedThisLoad: state\.graphqlStats\.rateLimited/, 'reload health evaluation feeds the rate-limit count');
+  assert.match(src, /rateLimited: state\.graphqlStats\.rateLimited, lastHttpStatus:/, 'Download JSON exports the 429 evidence');
+  assert.match(src, /restartCount: bf\.restartCount \|\| 0/, 'finishBackfill enforces the restart cap');
+  assert.match(src, /bf\.restartCount = \(bf\.restartCount \|\| 0\) \+ 1;/, 'restarts counted per visit');
+  assert.match(src, /rateLimited: isRateLimitedNow\(\),/, 'dig decisions see the backoff horizon');
+  assert.match(src, /cursorPacingDelayMs\(\{ lastFetchAtMs: lastFetchAtMs, nowMs: Date\.now\(\) \}\)/, 'cursor pages paced');
+  assert.match(src, /endCursorDig\('rate-limited'\)/, 'cursor dig ends on 429');
+  assert.match(src, /finishBackfill\('rate-limited'\)/, 'rate-limited finishes the visit (no scroll fallback)');
+  assert.match(src, /function maybeRecoverTimelineError\(\)/, 'error-state recovery present');
+  assert.ok(src.indexOf('maybeRecoverTimelineError()') < src.indexOf('function maybeRecoverTimelineError()') || src.match(/maybeRecoverTimelineError\(\)/g).length >= 3,
+    'recovery wired into tick paths, not just defined');
+  assert.match(src, /rateLimitedUntilMs: state\.rateLimitedUntilMs/, 'reload gate receives the backoff horizon');
+  assert.match(src, /rateLimitWarning: rateLimitWarningText\(/, 'panel shows the immediate rate-limit line');
+  assert.match(src, /'rate-limited'\) \? savedGqlStage/, 'persisted rate-limited stage survives reload');
 });
