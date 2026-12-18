@@ -113,8 +113,165 @@ function searchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.15, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.15/);
+// Current Relay-shape search response (live x-web, Dec 2026): snake_case
+// entry ids, content.__typename, details/counts/core, no legacy text/id.
+function relayUserResult(handle, name) {
+  return {
+    __typename: 'User',
+    rest_id: 'u-' + handle,
+    core: { screen_name: handle, name: name || handle }
+  };
+}
+
+function relayTweet(id, handle, name, text, overrides) {
+  const base = {
+    __typename: 'Tweet',
+    rest_id: id,
+    core: { user_results: { result: relayUserResult(handle, name) } },
+    details: {
+      created_at_ms: Date.UTC(2026, 11, 18, 11, 5, 0),
+      full_text: text,
+      display_text_range: [0, text.length],
+      hashtag_entities: [{ indices: [0, 9], text: 'relaytag' }],
+      cashtag_entities: [{ indices: [10, 16], text: 'RELAY', tag: { info: { info: { ticker: 'RELAY' } } } }]
+    },
+    counts: { reply_count: 2, retweet_count: 3, favorite_count: 11, quote_count: 1 },
+    legacy: { lang: 'en', conversation_id_str: id },
+    views: { count: '420' },
+    url_entities: [{
+      url: 'https://t.co/relay1',
+      expanded_url: 'https://example.com/relay-story',
+      display_url: 'example.com/relay-story',
+      indices: [40, 56]
+    }],
+    media_entities2: [{ type: 'photo', media_url_https: 'https://pbs.twimg.com/media/synth-relay.jpg' }],
+    mention_entities: [{ id_str: 'u-other', screen_name: 'synth_other', indices: [0, 5] }],
+    reply_to_results: { rest_id: '1000000000000000000' },
+    reply_to_user_results: { result: { core: { screen_name: 'synth_parent' } } }
+  };
+  return Object.assign(base, overrides || {});
+}
+
+function relayEntry(id, tweet, opts) {
+  const o = opts || {};
+  const result = o.visibility
+    ? { __typename: 'TweetWithVisibilityResults', tweet: tweet }
+    : tweet;
+  const tweetResults = { rest_id: id, id: 'opaque-' + id, result: result };
+  if (o.module) {
+    return {
+      entry_id: 'tweet-' + id,
+      sort_index: id,
+      content: {
+        __typename: 'TimelineTimelineModule',
+        items: [{
+          entry_id: 'conv-1-tweet-' + id,
+          item: { itemContent: { __typename: 'TimelineTweet', tweet_results: tweetResults } }
+        }]
+      }
+    };
+  }
+  return {
+    entry_id: 'tweet-' + id,
+    sort_index: id,
+    content: {
+      __typename: 'TimelineTimelineItem',
+      itemContent: { __typename: 'TimelineTweet', tweet_results: tweetResults }
+    }
+  };
+}
+
+function relaySearchTimelineJson() {
+  const t101 = relayTweet('1000000000000000101', 'synth_relay', 'Synth Relay', 'Relay shape $RELAY synthetic post #relaytag');
+  const t102 = relayTweet('1000000000000000102', 'synth_hidden', 'Synth Hidden', 'Synthetic visibility-wrapper tweet.');
+  const t103 = relayTweet('1000000000000000103', 'synth_relay', 'Synth Relay', 'Synthetic quote commentary.', {
+    quoted_tweet_results: {
+      result: relayTweet('1000000000000000113', 'synth_quoted', 'Synth Quoted', 'Synthetic quoted relay post.')
+    }
+  });
+  const t104 = relayTweet('1000000000000000104', 'synth_relay', 'Synth Relay', 'Synthetic repost wrapper text.', {
+    legacy: {
+      lang: 'en',
+      conversation_id_str: '1000000000000000104',
+      retweeted_status_results: {
+        result: relayTweet('1000000000000000114', 'synth_orig', 'Synth Orig', 'Synthetic original repost text.')
+      }
+    }
+  });
+  const t105 = relayTweet('1000000000000000105', 'synth_module', 'Synth Module', 'Synthetic module-card reply.');
+  const t106 = relayTweet('1000000000000000106', 'synth_added', 'Synth Added', 'Synthetic add-to-module tweet.');
+  const t107 = relayTweet('1000000000000000107', 'synth_pin', 'Synth Pin', 'Synthetic pinned tweet.');
+  const t108 = relayTweet('1000000000000000108', 'synth_replace', 'Synth Replace', 'Synthetic replaced tweet.');
+  return {
+    data: {
+      search_by_raw_query: {
+        search_timeline: {
+          timeline: {
+            instructions: [
+              {
+                __typename: 'TimelinePinEntry',
+                entry: relayEntry('1000000000000000107', t107)
+              },
+              {
+                __typename: 'TimelineAddEntries',
+                entries: [
+                  {
+                    entry_id: 'cursor-top-1',
+                    sort_index: '1',
+                    content: { __typename: 'TimelineTimelineCursor', cursor_type: 'Top', value: 'synth-relay-top' }
+                  },
+                  relayEntry('1000000000000000101', t101),
+                  relayEntry('1000000000000000102', t102, { visibility: true }),
+                  relayEntry('1000000000000000103', t103),
+                  relayEntry('1000000000000000104', t104),
+                  relayEntry('1000000000000000105', t105, { module: true }),
+                  {
+                    entry_id: 'cursor-bottom-1',
+                    sort_index: '9',
+                    content: {
+                      __typename: 'TimelineTimelineCursor',
+                      cursor_type: 'Bottom',
+                      value: 'synth-relay-bottom',
+                      stop_on_empty_response: false
+                    }
+                  }
+                ]
+              },
+              {
+                __typename: 'TimelineAddToModule',
+                module_entry_id: 'module-1',
+                module_item_entry_id: 'module-1-tweet-1000000000000000106',
+                prepend: false,
+                module_items: [{
+                  entry_id: 'module-1-tweet-1000000000000000106',
+                  item: {
+                    itemContent: {
+                      __typename: 'TimelineTweet',
+                      tweet_results: {
+                        rest_id: '1000000000000000106',
+                        id: 'opaque-1000000000000000106',
+                        result: t106
+                      }
+                    }
+                  }
+                }]
+              },
+              {
+                __typename: 'TimelineReplaceEntry',
+                entry_id_to_replace: 'tweet-old',
+                entry: relayEntry('1000000000000000108', t108)
+              }
+            ]
+          }
+        }
+      }
+    }
+  };
+}
+
+test('header: search pages only, v0.3.16, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.16/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.15(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.14(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.13(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.12(\s|$)/);
@@ -235,7 +392,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.15');
+  assert.equal(payload.version, '0.3.16');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -902,11 +1059,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.15');
+  assert.equal(P.SCRIPT_VERSION, '0.3.16');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.15', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.15');
+  assert.equal(P.formatVersionLabel(), 'v0.3.16', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.16');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -997,7 +1154,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.15');
+  assert.equal(P.parseScriptVersion(src), '0.3.16');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -2190,6 +2347,123 @@ test('AH-2332: direct unsafeWindow fallback wraps the search request and deliver
   assert.equal(fakeState.graphqlStats.requests, 1, 'matched request counted for stage diagnosis');
   const parsed = P.parseTimelineJson(JSON.parse(received[0]), '$CBRS');
   assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000002'), 'direct path feeds real tweets to the parser');
+});
+
+// --- Relay-shape parsing (AH-2332, v0.3.16): synthetic only. ---
+// Live replay (18 Dec 2026 11:35 GMT panel): interception fixed by
+// v0.3.15 (responses arrive) but parsing yielded 0 tweets — stage (b)
+// dead. X's Nov 2026 frontend serves details/counts/core with
+// snake_case entry_id/cursor_type, so the legacy-only reader found no
+// id/text/author. These tests pin the Relay shape, the one-level-
+// deeper variant, and the hook -> parser path on a Relay body. They
+// fail on v0.3.15 (0 tweets) and pass on v0.3.16.
+
+test('AH-2332 v0.3.16: Relay-shape search response parses (details/counts/core, module/pin/replace, cursors)', () => {
+  const parsed = P.parseTimelineJson(relaySearchTimelineJson(), '$RELAY');
+  const ids = parsed.tweets.map((t) => t.id);
+  assert.equal(parsed.tweets.length, 8, 'pin + 5 entries + add-to-module + replace all parse');
+  for (const id of ['1000000000000000101', '1000000000000000102', '1000000000000000103',
+    '1000000000000000104', '1000000000000000105', '1000000000000000106',
+    '1000000000000000107', '1000000000000000108']) {
+    assert.ok(ids.includes(id), 'tweet ' + id + ' captured');
+  }
+  assert.equal(parsed.bottomCursor, 'synth-relay-bottom');
+  const t = parsed.tweets.find((x) => x.id === '1000000000000000101');
+  assert.equal(t.authorHandle, 'synth_relay');
+  assert.equal(t.authorName, 'Synth Relay');
+  assert.equal(t.text, 'Relay shape $RELAY synthetic post #relaytag');
+  assert.equal(t.createdAtISO, '2026-12-18T11:05:00.000Z');
+  assert.equal(t.url, 'https://x.com/synth_relay/status/1000000000000000101');
+  assert.equal(t.likes, 11);
+  assert.equal(t.replies, 2);
+  assert.equal(t.reposts, 3);
+  assert.equal(t.quotes, 1);
+  assert.equal(t.views, 420);
+  assert.deepEqual(t.symbols, ['$RELAY']);
+  assert.deepEqual(t.hashtags, ['relaytag']);
+  assert.deepEqual(t.urls, ['https://example.com/relay-story']);
+  assert.deepEqual(t.mentions, ['synth_other']);
+  assert.equal(t.source, 'graphql');
+  const vis = parsed.tweets.find((x) => x.id === '1000000000000000102');
+  assert.equal(vis.authorHandle, 'synth_hidden', 'visibility wrapper unwraps to the inner tweet');
+  const quote = parsed.tweets.find((x) => x.id === '1000000000000000103');
+  assert.equal(quote.isQuote, true, 'quoted_tweet_results marks a quote');
+  const rt = parsed.tweets.find((x) => x.id === '1000000000000000104');
+  assert.equal(rt.isRetweet, true, 'legacy.retweeted_status_results marks a repost');
+  assert.equal(rt.retweetedId, '1000000000000000114');
+});
+
+test('AH-2332 v0.3.16: deeper content.content nesting, deep cursor, and nearest-author fallback parse', () => {
+  const deepTweet = relayTweet('1000000000000000201', 'synth_deep', 'Synth Deep', 'Deep nested synthetic post.');
+  const deep = {
+    data: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ entries: [
+      { entry_id: 'tweet-1000000000000000201', content: { __typename: 'TimelineTimelineItem', content: { itemContent: { tweet_results: { rest_id: '1000000000000000201', result: deepTweet } } } } },
+      { entry_id: 'cursor-xyz', content: { content: { __typename: 'TimelineTimelineCursor', cursor_type: 'Bottom', value: 'deep-bottom' } } }
+    ] }] } } } }
+  };
+  const parsedDeep = P.parseTimelineJson(deep, '$RELAY');
+  assert.equal(parsedDeep.tweets.length, 1, 'post one level deeper (content.content.itemContent) still parses');
+  assert.equal(parsedDeep.tweets[0].id, '1000000000000000201');
+  assert.equal(parsedDeep.tweets[0].authorHandle, 'synth_deep');
+  assert.equal(parsedDeep.bottomCursor, 'deep-bottom', 'cursor read from content.content');
+
+  const noAuthor = relayTweet('1000000000000000202', 'synth_deep', 'Synth Deep', 'No core author synthetic post.');
+  delete noAuthor.core;
+  const nearest = {
+    data: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ entries: [
+      { entry_id: 'tweet-1000000000000000202', content: { itemContent: { tweet_results: { rest_id: '1000000000000000202', result: noAuthor }, user_results: { result: { rest_id: 'u-nearest', core: { screen_name: 'nearest_author', name: 'Nearest Author' } } } } } }
+    ] }] } } } }
+  };
+  const parsedNearest = P.parseTimelineJson(nearest, '$RELAY');
+  assert.equal(parsedNearest.tweets.length, 1);
+  assert.equal(parsedNearest.tweets[0].authorHandle, 'nearest_author', 'author falls back to nearest enclosing user_results');
+  assert.equal(parsedNearest.tweets[0].url, 'https://x.com/nearest_author/status/1000000000000000202');
+});
+
+test('AH-2332 v0.3.16: page hook wraps the search request and a Relay response flows hook -> parser', async () => {
+  const iStart = src.indexOf('function installPageRealmHook(host)');
+  const iEnd = src.indexOf('function installInterceptors()');
+  assert.ok(iStart >= 0 && iEnd > iStart, 'installer present');
+  const installerSrc = src.slice(iStart, iEnd);
+  const listeners = {};
+  class FakeCustomEvent { constructor(type, opts) { this.type = type; this.detail = (opts && opts.detail) || null; } }
+  const relayBody = JSON.stringify(relaySearchTimelineJson());
+  async function origFetch(input) {
+    const url = typeof input === 'string' ? input : ((input && input.href) || '');
+    return { ok: true, status: 200, url, clone() { return { text: async () => relayBody }; } };
+  }
+  const fakeWindow = {
+    fetch: origFetch,
+    XMLHttpRequest: class FakeXHR {},
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    dispatchEvent(ev) { (listeners[ev.type] || []).slice().forEach((fn) => fn(ev)); return true; }
+  };
+  const fakeDocument = {
+    documentElement: { appendChild() {} },
+    head: { appendChild() {} },
+    createElement() { return { setAttribute() {}, remove() {}, textContent: '' }; },
+    querySelector() { return null; }
+  };
+  function fakeGmAddElement(tag, attrs) {
+    new Function('window', 'CustomEvent', attrs.textContent)(fakeWindow, FakeCustomEvent);
+    return { remove() {} };
+  }
+  const received = [];
+  const fakeState = { graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '' } };
+  const install = new Function('log', 'handleTimelineText', 'document', 'GM_addElement', 'buildPageHookSource', 'state',
+    installerSrc + '\nreturn installPageRealmHook;')(
+      () => {}, (t) => received.push(t), fakeDocument, fakeGmAddElement, P.buildPageHookSource, fakeState);
+  const origBefore = fakeWindow.fetch;
+  assert.equal(install(fakeWindow), true, 'hook installs via GM_addElement');
+  assert.notEqual(fakeWindow.fetch, origBefore, 'hook wraps window.fetch (the search request path)');
+  await fakeWindow.fetch('https://x.com/i/api/graphql/SynthQueryId/SearchByRawQuery?variables=%7B%7D', { method: 'GET' });
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(received.length, 1, 'Relay search response emitted to the sandbox listener');
+  const parsed = P.parseTimelineJson(JSON.parse(received[0]), '$RELAY');
+  assert.equal(parsed.tweets.length, 8, 'Relay body yields tweets end to end (was 0 on v0.3.15)');
+  assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000101'));
+  assert.ok(parsed.tweets.every((t) => t.source === 'graphql'));
 });
 
 // --- Dig reliability follow-up (AH-2328, v0.3.13): synthetic only. ---

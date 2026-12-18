@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.15
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON.
+// @version      0.3.16
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -32,7 +32,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.15';
+  var SCRIPT_VERSION = '0.3.16';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -174,99 +174,344 @@
     return out;
   }
 
-  // Normalize one legacy tweet object plus its author legacy object into
-  // the collector payload shape. Returns null when there is no usable id.
-  function normalizeTweet(legacy, userLegacy, source, query) {
-    if (!legacy) return null;
-    var id = legacy.id_str || (legacy.id != null ? String(legacy.id) : null);
+  function tweetCount(tweet, legacy, key) {
+    var counts = tweet && tweet.counts;
+    if (counts && counts[key] !== undefined && counts[key] !== null && counts[key] !== '') {
+      return toCount(counts[key]);
+    }
+    return toCount(legacy && legacy[key]);
+  }
+
+  function pushUnique(list, value) {
+    if (value === null || value === undefined) return;
+    var v = String(value);
+    if (!v) return;
+    for (var i = 0; i < list.length; i++) if (list[i] === v) return;
+    list.push(v);
+  }
+
+  function cashtagText(item) {
+    if (!item) return '';
+    var raw = item.text;
+    if (raw === undefined || raw === null || raw === '') {
+      var tag = item.tag || {};
+      raw = tag.ticker ||
+        (tag.info && (tag.info.ticker || (tag.info.info && tag.info.info.ticker))) || '';
+    }
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (s.charAt(0) === '$') s = s.slice(1);
+    return s ? '$' + s.toUpperCase() : '';
+  }
+
+  function hashtagText(item) {
+    if (!item) return '';
+    var raw = item.text !== undefined && item.text !== null ? item.text : item.tag;
+    var s = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (s.charAt(0) === '#') s = s.slice(1);
+    return s;
+  }
+
+  // Entities moved out of legacy.entities in the Relay shape:
+  // details.hashtag_entities / cashtag_entities, top-level url_entities
+  // and mention_entities. Merge both generations, old list first.
+  function entityLists(tweet, legacy) {
+    var entities = (legacy && legacy.entities) || {};
+    var symbols = symbolList(entities);
+    var hashtags = tagList(entities, 'hashtags');
+    var urls = urlList(entities);
+    var mentions = tagList(entities, 'user_mentions');
+    var details = (tweet && tweet.details) || {};
+    var i, item, s, list;
+
+    list = details.cashtag_entities || [];
+    for (i = 0; i < list.length; i++) {
+      s = cashtagText(list[i]);
+      if (s) pushUnique(symbols, s);
+    }
+    list = details.smarttags || [];
+    for (i = 0; i < list.length; i++) {
+      item = list[i] || {};
+      if (item.text != null && String(item.text).charAt(0) === '$') {
+        s = cashtagText(item);
+        if (s) pushUnique(symbols, s);
+      }
+    }
+    list = details.hashtag_entities || [];
+    for (i = 0; i < list.length; i++) {
+      s = hashtagText(list[i]);
+      if (s) pushUnique(hashtags, s);
+    }
+    list = (tweet && tweet.url_entities) || details.url_entities || [];
+    for (i = 0; i < list.length; i++) {
+      item = list[i] || {};
+      s = item.expanded_url || item.url;
+      if (s) pushUnique(urls, s);
+    }
+    list = (tweet && tweet.mention_entities) || details.mention_entities || [];
+    for (i = 0; i < list.length; i++) {
+      item = list[i] || {};
+      s = item.screen_name || item.text;
+      if (s) pushUnique(mentions, s);
+    }
+    return { symbols: symbols, hashtags: hashtags, urls: urls, mentions: mentions };
+  }
+
+  // Normalize a tweet object into the collector payload shape. Reads
+  // both the Relay shape (details/counts/core/url_entities, live since
+  // Nov 2026) and the legacy shape (legacy.*) so older responses keep
+  // parsing (AH-2332). Returns null when there is no usable id.
+  function normalizeTweetObject(tweet, userFallback, source, query, fallbackId) {
+    if (!tweet) return null;
+    var legacy = tweet.legacy || {};
+    // Plain `id` on a Relay result can be an opaque global id, so it is
+    // only trusted when numeric and only after the numeric rest_id /
+    // holder / entry fallbacks (AH-2332).
+    var id = tweet.rest_id || legacy.id_str || tweet.id_str || null;
+    if (!id && fallbackId != null) id = String(fallbackId);
+    if (!id && tweet.id != null && /^\d+$/.test(String(tweet.id))) id = String(tweet.id);
+    if (!id && legacy.id != null) id = String(legacy.id);
     if (!id) return null;
-    var user = userLegacy || {};
-    var handle = user.screen_name || null;
-    var entities = legacy.entities || {};
-    var retweeted = legacy.retweeted_status_result &&
-      legacy.retweeted_status_result.result &&
-      legacy.retweeted_status_result.result.legacy;
-    var quoted = legacy.quoted_status_result &&
-      legacy.quoted_status_result.result &&
-      legacy.quoted_status_result.result.legacy;
-    var views = legacy.views && legacy.views.count;
+    var userResult = tweet.core && tweet.core.user_results && tweet.core.user_results.result;
+    var userObj = (userResult && userResult.user) || userResult || null;
+    var userCore = (userObj && userObj.core) || {};
+    var userLegacy = (userObj && userObj.legacy) || {};
+    // Fallback author may be a legacy user object (older callers) or a
+    // full user result (core/legacy/rest_id) from the enclosing entry.
+    var fb = userFallback || {};
+    var fbUser = (fb.core || fb.legacy || fb.rest_id) ? fb : null;
+    var fbCore = fbUser ? (fbUser.core || {}) : {};
+    var fbLegacy = fbUser ? (fbUser.legacy || {}) : fb;
+    var handle = userCore.screen_name || fbCore.screen_name ||
+      userLegacy.screen_name || fbLegacy.screen_name || null;
+    var authorName = userCore.name || fbCore.name ||
+      userLegacy.name || fbLegacy.name || null;
+    var authorRestId = (userResult && userResult.rest_id) || (userObj && userObj.rest_id) ||
+      (fbUser && fbUser.rest_id) || null;
+    var authorId = legacy.user_id_str || authorRestId ||
+      userLegacy.id_str || fbLegacy.id_str || null;
+    var details = tweet.details || {};
+    var note = tweet.note_tweet && tweet.note_tweet.note_tweet_results &&
+      tweet.note_tweet.note_tweet_results.result;
+    var noteText = note && note.text != null ? String(note.text) : null;
+    var text = noteText != null ? noteText :
+      (details.full_text != null ? String(details.full_text) :
+        (legacy.full_text != null ? String(legacy.full_text) :
+          (tweet.text != null ? String(tweet.text) :
+            (details.text != null ? String(details.text) : null))));
+
+    var createdAt = null;
+    var createdAtISO = null;
+    var createdMs = details.created_at_ms;
+    if (createdMs === undefined || createdMs === null || createdMs === '') {
+      createdMs = tweet.created_at_ms;
+    }
+    if (createdMs !== undefined && createdMs !== null && createdMs !== '') {
+      var ms = Number(createdMs);
+      if (isFinite(ms) && ms > 0) {
+        var d = new Date(ms);
+        if (!isNaN(d.getTime())) {
+          createdAtISO = d.toISOString();
+          createdAt = createdAtISO;
+        }
+      }
+    }
+    if (!createdAt && details.created_at != null) {
+      createdAt = String(details.created_at);
+      createdAtISO = parseCreatedAt(details.created_at);
+    }
+    if (!createdAt && legacy.created_at != null) {
+      createdAt = String(legacy.created_at);
+      createdAtISO = parseCreatedAt(legacy.created_at);
+    } else if (!createdAtISO && legacy.created_at != null) {
+      createdAtISO = parseCreatedAt(legacy.created_at);
+    }
+
+    var viewsRaw = tweet.views && tweet.views.count;
+    if (viewsRaw === undefined || viewsRaw === null || viewsRaw === '') {
+      viewsRaw = legacy.views && legacy.views.count;
+    }
+
+    var rtHolder = legacy.retweeted_status_results || legacy.retweeted_status_result ||
+      tweet.retweeted_status_results || tweet.retweeted_status_result;
+    var rtInner = rtHolder && rtHolder.result ? rtHolder.result : null;
+    for (var ri = 0; ri < 3 && rtInner && rtInner.tweet && !rtInner.legacy && !rtInner.details; ri++) {
+      rtInner = rtInner.tweet;
+    }
+    var retweetedId = rtInner ? (rtInner.rest_id || (rtInner.legacy && rtInner.legacy.id_str) ||
+      rtInner.id_str || null) : null;
+    var isRetweet = !!(rtInner && (rtInner.rest_id || rtInner.legacy || rtInner.id_str));
+
+    var qHolder = tweet.quoted_tweet_results || tweet.quoted_status_result ||
+      legacy.quoted_tweet_results || legacy.quoted_status_result;
+    var qInner = qHolder && qHolder.result ? qHolder.result : null;
+    for (var qi = 0; qi < 3 && qInner && qInner.tweet && !qInner.legacy && !qInner.details; qi++) {
+      qInner = qInner.tweet;
+    }
+    var isQuote = !!qInner || legacy.is_quote_status === true;
+
+    var ents = entityLists(tweet, legacy);
     return {
       id: String(id),
       url: handle ? 'https://x.com/' + handle + '/status/' + String(id) : null,
       authorHandle: handle,
-      authorName: user.name || null,
-      authorId: legacy.user_id_str || (user.id_str || null),
-      text: legacy.full_text != null ? String(legacy.full_text) : null,
-      createdAt: legacy.created_at || null,
-      createdAtISO: parseCreatedAt(legacy.created_at),
-      lang: legacy.lang || null,
-      likes: toCount(legacy.favorite_count),
-      replies: toCount(legacy.reply_count),
-      reposts: toCount(legacy.retweet_count),
-      quotes: toCount(legacy.quote_count),
-      views: toCount(views),
-      symbols: symbolList(entities),
-      hashtags: tagList(entities, 'hashtags'),
-      urls: urlList(entities),
-      mentions: tagList(entities, 'user_mentions'),
-      isRetweet: !!retweeted,
-      retweetedId: retweeted && retweeted.id_str ? String(retweeted.id_str) : null,
-      isQuote: !!quoted,
-      conversationId: legacy.conversation_id_str || null,
+      authorName: authorName,
+      authorId: authorId,
+      text: text,
+      createdAt: createdAt,
+      createdAtISO: createdAtISO,
+      lang: legacy.lang || tweet.lang || null,
+      likes: tweetCount(tweet, legacy, 'favorite_count'),
+      replies: tweetCount(tweet, legacy, 'reply_count'),
+      reposts: tweetCount(tweet, legacy, 'retweet_count'),
+      quotes: tweetCount(tweet, legacy, 'quote_count'),
+      views: toCount(viewsRaw),
+      symbols: ents.symbols,
+      hashtags: ents.hashtags,
+      urls: ents.urls,
+      mentions: ents.mentions,
+      isRetweet: isRetweet,
+      retweetedId: retweetedId ? String(retweetedId) : null,
+      isQuote: isQuote,
+      conversationId: legacy.conversation_id_str || tweet.conversation_id_str || null,
       query: query || '',
       source: source || 'graphql',
       capturedAtISO: new Date().toISOString()
     };
   }
 
+  // Backwards-compatible entry point: accepts either the legacy tweet
+  // sub-object (with userLegacy) or a full Relay tweet object.
+  function normalizeTweet(legacy, userLegacy, source, query) {
+    if (!legacy) return null;
+    if (legacy.legacy || legacy.rest_id || legacy.details || legacy.core || legacy.counts) {
+      return normalizeTweetObject(legacy, userLegacy, source, query);
+    }
+    return normalizeTweetObject({ legacy: legacy }, userLegacy, source, query);
+  }
+
   function tweetIdFromEntry(entry) {
     if (!entry) return null;
-    var entryId = entry.entryId || '';
-    var m = String(entryId).match(/^tweet-(\d+)$/);
+    var entryId = entry.entryId || entry.entry_id || '';
+    var m = String(entryId).match(/(?:^|-)tweet-(\d+)$/);
     if (m) return m[1];
     return null;
   }
 
-  // Unwrap the tweet result object from one timeline entry. X ships three
-  // nestings for the same data; all three are handled so a shape change in
-  // one path does not silently drop tweets.
-  function resultFromEntry(entry) {
-    if (!entry || !entry.content) return null;
-    var c = entry.content;
-    // Variant A (current): content.itemContent.tweet_results.result
-    if (c.itemContent && c.itemContent.tweet_results && c.itemContent.tweet_results.result) {
-      return c.itemContent.tweet_results.result;
+  // Resolve tweet_results/result from all entry content nestings:
+  // itemContent.tweet_results (current), content.tweet_results,
+  // content.tweetResult (older) and a direct tweet_results holder.
+  function tweetResultsFromContent(c) {
+    if (!c) return null;
+    var candidates = [c.itemContent, c.content, c];
+    for (var i = 0; i < candidates.length; i++) {
+      var x = candidates[i];
+      if (!x) continue;
+      if (x.tweet_results) return x.tweet_results;
+      if (x.tweetResult) return x.tweetResult;
     }
-    // Variant B (older TimelineAddEntries): content.content.tweetResult.result
-    if (c.content && c.content.tweetResult && c.content.tweetResult.result) {
-      return c.content.tweetResult.result;
-    }
-    // Variant C: content.itemContent directly holds tweet_results under a
-    // different key, or the entry itself is a tweet entry.
-    if (c.tweet_results && c.tweet_results.result) return c.tweet_results.result;
     return null;
+  }
+
+  // Bounded structural search for the first tweet_results holder inside
+  // an entry. The Nov 2026 Relay shape nests the post one level deeper
+  // (content.content.itemContent...), and wrapper depth keeps moving
+  // across releases, so fixed paths alone zero capture (AH-2332).
+  // Module subtrees (items/module_items) are not descended into here:
+  // tweetsFromModuleEntry owns those, one item at a time.
+  function findTweetResultsHolder(node, depth, budget) {
+    if (!node || typeof node !== 'object' || depth > 6 || budget.n <= 0) return null;
+    budget.n -= 1;
+    var i, hit;
+    if (Array.isArray(node)) {
+      for (i = 0; i < node.length; i++) {
+        hit = findTweetResultsHolder(node[i], depth + 1, budget);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (node.tweet_results && node.tweet_results.result) return node.tweet_results;
+    if (node.tweetResult && node.tweetResult.result) return node.tweetResult;
+    var keys = Object.keys(node);
+    for (i = 0; i < keys.length; i++) {
+      if (keys[i] === 'items' || keys[i] === 'module_items') continue;
+      hit = findTweetResultsHolder(node[keys[i]], depth + 1, budget);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  // Nearest enclosing user_results.result, breadth-first so the
+  // shallowest wrapper author wins over a quoted tweet's author
+  // (retweets/promoted entries sometimes carry the author on the
+  // wrapper, not the tweet itself).
+  function findNearestUserResult(root, maxDepth, budget) {
+    if (!root || typeof root !== 'object') return null;
+    var queue = [{ node: root, depth: 0 }];
+    var head = 0;
+    while (head < queue.length && budget.n > 0) {
+      var cur = queue[head++];
+      budget.n -= 1;
+      var node = cur.node;
+      if (!node || typeof node !== 'object') continue;
+      if (!Array.isArray(node) && node.user_results && node.user_results.result) {
+        return node.user_results.result;
+      }
+      if (cur.depth >= maxDepth) continue;
+      if (Array.isArray(node)) {
+        for (var i = 0; i < node.length; i++) queue.push({ node: node[i], depth: cur.depth + 1 });
+      } else {
+        var keys = Object.keys(node);
+        for (var k = 0; k < keys.length; k++) {
+          if (keys[k] === 'items' || keys[k] === 'module_items') continue;
+          queue.push({ node: node[keys[k]], depth: cur.depth + 1 });
+        }
+      }
+    }
+    return null;
+  }
+
+  function tweetResultsHolderFromEntry(entry) {
+    if (!entry || !entry.content) return null;
+    var fast = tweetResultsFromContent(entry.content);
+    if (fast && fast.result) return fast;
+    return findTweetResultsHolder(entry.content, 0, { n: 300 });
+  }
+
+  function resultFromEntry(entry) {
+    var tr = tweetResultsHolderFromEntry(entry);
+    return tr && tr.result ? tr.result : null;
   }
 
   function extractTweetFromEntry(entry, query) {
     var result = resultFromEntry(entry);
     if (!result) return null;
-    // Quoted / retweet wrappers carry the real tweet under .tweet.
-    var inner = result.tweet || result;
-    var legacy = inner.legacy;
-    if (!legacy) return null;
-    var userLegacy = null;
+    // Visibility/preview wrappers carry the real tweet under .tweet.
+    var inner = result;
+    for (var d = 0; d < 3 && inner && inner.tweet && !inner.legacy && !inner.details; d++) {
+      inner = inner.tweet;
+    }
+    var tweetLike = !!(inner && (inner.legacy || inner.details || inner.rest_id ||
+      inner.id_str || inner.counts || inner.core));
+    if (!tweetLike) return null;
+    var userFallback = null;
     if (inner.core && inner.core.user_results && inner.core.user_results.result) {
-      var u = inner.core.user_results.result;
-      userLegacy = (u.legacy) || null;
+      userFallback = inner.core.user_results.result;
     }
     // Fallback: some shapes put the author on the outer result.
-    if (!userLegacy && result.core && result.core.user_results && result.core.user_results.result) {
-      userLegacy = result.core.user_results.result.legacy || null;
+    if (!userFallback && result.core && result.core.user_results && result.core.user_results.result) {
+      userFallback = result.core.user_results.result;
     }
-    var tweet = normalizeTweet(legacy, userLegacy, 'graphql', query);
+    // Last resort: nearest enclosing user_results in the entry.
+    if (!userFallback && entry && entry.content) {
+      userFallback = findNearestUserResult(entry.content, 6, { n: 300 });
+    }
+    var holder = tweetResultsHolderFromEntry(entry);
+    var fallbackId = inner.rest_id || result.rest_id || (holder && holder.rest_id) || null;
+    var tweet = normalizeTweetObject(inner, userFallback, 'graphql', query, fallbackId);
     if (tweet) return tweet;
     // Last resort: the entry id itself proves a tweet exists even when the
-    // legacy object is missing fields; keep the id so the row is visible.
+    // result object is missing fields; keep the id so the row is visible.
     var id = tweetIdFromEntry(entry);
     if (!id) return null;
     return {
@@ -285,6 +530,7 @@
   function tweetsFromModuleEntry(entry, query, out) {
     var content = entry && entry.content;
     var items = (content && content.items) || [];
+    var entryId = (entry && (entry.entryId || entry.entry_id)) || '';
     for (var i = 0; i < items.length; i++) {
       var item = items[i] || {};
       // items[].item is the nested timeline item; some shapes inline it
@@ -292,6 +538,7 @@
       var candidates = [];
       if (item.item) candidates.push(item.item);
       candidates.push(item);
+      var itemId = item.entry_id || item.entryId || entryId;
       var done = false;
       for (var c = 0; c < candidates.length && !done; c++) {
         var cand = candidates[c];
@@ -301,7 +548,7 @@
         var holders = [cand];
         if (cand.content && cand.content.itemContent) holders.push(cand.content);
         for (var h = 0; h < holders.length; h++) {
-          var t = extractTweetFromEntry({ entryId: entry.entryId, content: holders[h] }, query);
+          var t = extractTweetFromEntry({ entryId: itemId, content: holders[h] }, query);
           if (t) { out.push(t); done = true; break; }
         }
       }
@@ -311,7 +558,9 @@
 
   // Parse a full search GraphQL response object (SearchTimeline, now
   // SearchByRawQuery; same data root). Returns { tweets, bottomCursor }.
-  // Unknown shapes return zero tweets, never throw.
+  // Supports both the Relay snake_case shape (entry_id/cursor_type/
+  // __typename/TimelineAddToModule) and the legacy shape. Unknown shapes
+  // return zero tweets, never throw.
   function parseTimelineJson(json, query) {
     var out = { tweets: [], bottomCursor: null };
     try {
@@ -322,20 +571,40 @@
       var instructions = (timeline && timeline.instructions) || [];
       for (var i = 0; i < instructions.length; i++) {
         var inst = instructions[i] || {};
-        // TimelineReplaceEntry carries its tweet under .entry; parse it
-        // like any other entry (dedupe makes repeats harmless).
+        // TimelineReplaceEntry / TimelinePinEntry carry the tweet under
+        // .entry; parse it like any other entry (dedupe is separate).
         var entries = inst.entries || (inst.entry ? [inst.entry] : []);
         for (var j = 0; j < entries.length; j++) {
           var entry = entries[j] || {};
           var content = entry.content || {};
-          if (content.cursorType === 'Bottom' || entry.entryId === 'cursor-bottom') {
-            if (content.value) out.bottomCursor = String(content.value);
+          var entryId = String(entry.entry_id || entry.entryId || '');
+          // Cursor fields ride on content or one level deeper
+          // (content.content) in the Relay shape.
+          var innerContent = content.content || {};
+          var cursorType = content.cursor_type || content.cursorType ||
+            innerContent.cursor_type || innerContent.cursorType || null;
+          var cursorValue = content.value || innerContent.value || null;
+          var looksBottom = cursorType === 'Bottom' ||
+            /(?:^|-)(?:cursor-bottom|bottom-cursor)(?:-|$)/.test(entryId);
+          var looksCursor = !!cursorType ||
+            content.__typename === 'TimelineTimelineCursor' ||
+            innerContent.__typename === 'TimelineTimelineCursor' ||
+            /(?:^|-)(?:cursor-(?:top|bottom|showmore|gap)|(?:top|bottom|showmore)-cursor)(?:-|$)/.test(entryId);
+          if (looksBottom) {
+            if (cursorValue) out.bottomCursor = String(cursorValue);
             continue;
           }
-          if (content.cursorType) continue;
+          if (looksCursor) continue;
           var tweet = extractTweetFromEntry(entry, query);
           if (tweet) { out.tweets.push(tweet); continue; }
           tweetsFromModuleEntry(entry, query, out.tweets);
+        }
+        // TimelineAddToModule carries new items under module_items[].
+        if (inst.module_items && inst.module_items.length) {
+          tweetsFromModuleEntry({
+            entry_id: inst.module_entry_id || '',
+            content: { items: inst.module_items }
+          }, query, out.tweets);
         }
       }
     } catch (e) { /* malformed payload: zero tweets, caller logs the shape */ }
