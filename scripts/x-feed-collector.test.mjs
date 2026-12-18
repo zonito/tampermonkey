@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.18, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.18/);
+test('header: search pages only, v0.3.19, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.19/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.18(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.17(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.16(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.15(\s|$)/);
@@ -394,7 +395,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.18');
+  assert.equal(payload.version, '0.3.19');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -418,9 +419,9 @@ test('currentQueryFromSearch reads the q param', () => {
 });
 
 test('malformed payloads return zero tweets, never throw', () => {
-  assert.deepEqual(P.parseTimelineJson(null, ''), { tweets: [], bottomCursor: null });
-  assert.deepEqual(P.parseTimelineJson({}, ''), { tweets: [], bottomCursor: null });
-  assert.deepEqual(P.parseTimelineJson({ data: {} }, ''), { tweets: [], bottomCursor: null });
+  assert.deepEqual(P.parseTimelineJson(null, ''), { tweets: [], bottomCursor: null, timelineFound: false });
+  assert.deepEqual(P.parseTimelineJson({}, ''), { tweets: [], bottomCursor: null, timelineFound: false });
+  assert.deepEqual(P.parseTimelineJson({ data: {} }, ''), { tweets: [], bottomCursor: null, timelineFound: false });
   assert.equal(P.parseTimelineJson({ data: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ type: 'TimelineAddEntries', entries: [{ entryId: 'tweet-9', content: {} }] }] } } } } }, '').tweets.length, 0);
   assert.equal(P.parseCreatedAt('not a date'), null);
   assert.equal(P.parseCreatedAt(null), null);
@@ -549,7 +550,15 @@ test('AH-2324 wiring: page-realm hook first, direct patch as fallback', () => {
   assert.match(src, /addEventListener\('xfc-graphql'/);
   assert.match(src, /if \(installPageRealmHook\(host\)\) return;/);
   assert.match(src, /installDirectPatch\(host\)/);
-  assert.match(src, /handleTimelineText\(detail\.text\)/);
+  assert.match(src, /handleTimelineText\(detail\.text, detail\.url\)/);
+  const icOrder = src.slice(src.indexOf('function installInterceptors()'), src.indexOf('function installDirectPatch(host)'));
+  assert.ok(icOrder.indexOf('installDirectPatch(host)') !== -1 && icOrder.indexOf('installPageRealmHook(host)') !== -1 &&
+    icOrder.indexOf('installDirectPatch(host)') < icOrder.indexOf('installPageRealmHook(host)'),
+    'installInterceptors tries the direct patch before the page hook (v0.3.19)');
+  const initSlice = src.slice(src.indexOf('function init()'));
+  assert.ok(initSlice.indexOf('captureSsrTimeline();') !== -1 &&
+    initSlice.indexOf('captureSsrTimeline();') < initSlice.indexOf('scanDom();'),
+    'SSR capture runs before the first DOM scan in init');
 });
 
 // --- Auto-refresh (v0.2.0, rotation AH-2168): synthetic timestamps only, no browser. ---
@@ -1083,11 +1092,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.18');
+  assert.equal(P.SCRIPT_VERSION, '0.3.19');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.18', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.18');
+  assert.equal(P.formatVersionLabel(), 'v0.3.19', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.19');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1178,7 +1187,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.18');
+  assert.equal(P.parseScriptVersion(src), '0.3.19');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -2260,13 +2269,19 @@ test('AH-2332: failure stage naming — interception, parsing, delivery, healthy
   assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 0, hookInstalled: true, requestsThisLoad: 0 }), 'interception',
     'installed but saw nothing (bundle captured native fetch) names interception');
   assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 3 }), 'parsing',
-    'responses reached the parser but yielded 0 tweets names parsing');
+    'legacy callers (responses only) keep responses>0 = parsing');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 8, searchResponsesThisLoad: 0, requestsThisLoad: 9, hookInstalled: true }), 'interception',
+    'v0.3.18 live shape: other GraphQL ops arrived but no SEARCH response did — interception, not parsing (was mislabeled parsing)');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 8, searchResponsesThisLoad: 2 }), 'parsing',
+    'search responses arrived but yielded 0 tweets names parsing');
+  assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 0, responsesThisLoad: 0, searchResponsesThisLoad: 1 }), 'parsing',
+    'SSR search response arrived but yielded 0 names parsing');
   assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5, freshGraphqlThisLoad: 0 }), 'delivery',
     'parsed but none fresh names delivery when the caller reports fresh');
   assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5, freshGraphqlThisLoad: 2 }), '');
   assert.equal(P.graphqlFailureStage({ graphqlTweetsThisLoad: 5 }), '', 'legacy parsed-only callers make no delivery claim');
-  assert.match(P.graphqlHealthWarning(3, 'interception'), /GraphQL capture delivered nothing in 3 refreshes while DOM capture worked — interception dead \(no GraphQL response reached the hook\)/);
-  assert.match(P.graphqlHealthWarning(3, 'parsing'), /parsing dead \(GraphQL responses arrived but yielded 0 tweets\).*check X GraphQL shape change$/);
+  assert.match(P.graphqlHealthWarning(3, 'interception'), /GraphQL capture delivered nothing in 3 refreshes while DOM capture worked — interception dead \(no search-timeline response reached the hook\).*check SSR capture \/ hook install$/);
+  assert.match(P.graphqlHealthWarning(3, 'parsing'), /parsing dead \(search GraphQL responses arrived but yielded 0 tweets\).*check X GraphQL shape change$/);
   assert.match(P.graphqlHealthWarning(3, 'delivery'), /delivery dead \(tweets parsed but none reached the queue\)/);
   assert.match(P.graphqlHealthWarning(3), /check X GraphQL shape change$/, 'legacy single-arg warning keeps the v0.3.11 wording');
   assert.equal(P.graphqlHealthWarning(1, 'parsing'), '');
@@ -2290,6 +2305,11 @@ test('AH-2332 wiring: GM_addElement first, nonce inline second, direct fallback,
     'GM_addElement is attempted before any inline script (CSP-exempt first)');
   assert.match(slice, /script\[nonce\]/, 'inline fallback carries the page nonce');
   assert.match(src, /function installDirectPatch\(host\)/, 'direct unsafeWindow fallback extracted');
+  const icSlice = src.slice(src.indexOf('function installInterceptors()'), src.indexOf('function installDirectPatch(host)'));
+  assert.ok(icSlice.indexOf('installDirectPatch(host)') < icSlice.indexOf('installPageRealmHook(host)'),
+    'direct unsafeWindow patch installs BEFORE the page-realm hook (synchronous at document-start beats bundle fetch capture)');
+  assert.match(src, /searchResponsesThisLoad: state\.graphqlStats\.searchResponses/, 'health input counts search responses separately');
+  assert.match(src, /operationsSeen: state\.graphqlStats\.operationsSeen/, 'Download JSON exports operations seen');
   assert.match(src, /freshGraphqlThisLoad: state\.capturedBySource\.graphql/);
   assert.match(src, /gmSet\('graphqlStage', state\.graphqlStage\)/);
   assert.match(src, /hookInstalled: !!state\.graphqlStats\.hookInstalled/, 'Download JSON exports hook state');
@@ -2497,6 +2517,113 @@ test('AH-2332 v0.3.16: page hook wraps the search request and a Relay response f
   assert.equal(parsed.tweets.length, 8, 'Relay body yields tweets end to end (was 0 on v0.3.15)');
   assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000101'));
   assert.ok(parsed.tweets.every((t) => t.source === 'graphql'));
+});
+
+// --- AH-2332 v0.3.19: SSR first page + wrong-operation diagnosis ---
+// Live replay (Varuna diagnostics, 18 Dec 2026 23:03 GMT, v0.3.18):
+// hookInstalled true, requests 3-9/load, responses arriving, parsed
+// 0, search template never stored, capturedGraphql 0 on every tab.
+// The search response never reached the parser: x-web SSR delivers
+// /search as embedded Relay Result.Ok payloads (no fetch on load),
+// and the GM_addElement hook could additionally lose the fetch-
+// capture race. These tests pin: generic-parser root fallback,
+// SSR payload extraction -> parser (tweets captured), SSR operation
+// record -> cursor template, stage naming on the live counter
+// shape, and operation-name diagnostics. Red on v0.3.18: payloads
+// extractor/template builders absent, renamed root parses 0,
+// stage() mislabels the live shape as parsing.
+
+function ssrScriptText(payloadObj) {
+  const valueLiteral = JSON.stringify(JSON.stringify(payloadObj));
+  return '$R[31]={kind:0,requestId:4,key:"SynthQueryId{\\"rawQuery\\":\\"$NVDA\\"}"},' +
+    '$R[37]={kind:"Result.Ok",value:' + valueLiteral + '};';
+}
+
+test('AH-2332 v0.3.19: SSR Result.Ok payload extracts and parses to graphql tweets', () => {
+  const payloads = P.extractSsrGraphqlPayloads(ssrScriptText(relaySearchTimelineJson()));
+  assert.equal(payloads.length, 1, 'one embedded search payload extracted');
+  const parsed = P.parseTimelineJson(payloads[0], '$RELAY');
+  assert.equal(parsed.timelineFound, true, 'SSR payload is a search-timeline response');
+  assert.equal(parsed.tweets.length, 8, 'SSR first page yields its tweets through the parser');
+  assert.ok(parsed.tweets.map((t) => t.id).includes('1000000000000000101'));
+  assert.ok(parsed.tweets.every((t) => t.source === 'graphql'), 'SSR capture source is graphql (panel last-capture)');
+  assert.ok(parsed.bottomCursor, 'SSR bottom cursor feeds the cursor dig');
+  assert.deepEqual(P.extractSsrGraphqlPayloads('no relay records here'), []);
+  assert.deepEqual(P.extractSsrGraphqlPayloads('$R[1]={kind:"Result.Ok",value:"{\\"data\\":{\\"viewer\\":{}}}"};'), [],
+    'non-timeline payloads are skipped, not fed to the parser');
+  assert.deepEqual(P.extractSsrGraphqlPayloads(''), []);
+});
+
+test('AH-2332 v0.3.19: parser falls back to structural instructions search when the data root moves', () => {
+  const inner = relaySearchTimelineJson();
+  const instructions = inner.data.search_by_raw_query.search_timeline.timeline.instructions;
+  const renamed = { data: { renamed_search_root: { timeline: { instructions: instructions } } } };
+  const parsed = P.parseTimelineJson(renamed, '$RELAY');
+  assert.equal(parsed.timelineFound, true, 'renamed-root timeline still found structurally');
+  assert.equal(parsed.tweets.length, 8, 'renamed-root response parses (was 0 on the fixed-root parser)');
+  const noTimeline = P.parseTimelineJson({ data: { viewer: { legacys: [] } } }, '$X');
+  assert.equal(noTimeline.timelineFound, false, 'non-timeline GraphQL payload does not count as a search response');
+  assert.equal(noTimeline.tweets.length, 0);
+});
+
+test('AH-2332 v0.3.19: SSR operation record seeds a cursor template (format A and B)', () => {
+  const fmtA = 'id:"EkTR3ftd0adGvSZ_2VhNqg",name:"SearchByRawQuery",variables:{count:20,rawQuery:"$NVDA",cursor:null,product:"Live",__relay_internal__pv__switch:!0,other:!1},id:"x"';
+  const opA = P.findSearchOperationInSsr(fmtA);
+  assert.ok(opA, 'format A record found');
+  assert.equal(opA.queryId, 'EkTR3ftd0adGvSZ_2VhNqg');
+  assert.equal(opA.operationName, 'SearchByRawQuery');
+  assert.equal(opA.variables.__relay_internal__pv__switch, true, 'relay switch survives literal repair');
+  assert.equal(opA.variables.other, false);
+  const tplA = P.buildSsrSearchTemplate(opA, '$CBRS', { authorization: 'Bearer synth' });
+  const reqA = P.buildCursorPageRequest(tplA, 'CURSOR1');
+  assert.ok(reqA, 'SSR template builds a cursor page request');
+  const varsA = JSON.parse(new URL(reqA.url).searchParams.get('variables'));
+  assert.equal(varsA.cursor, 'CURSOR1', 'cursor injected into SSR template variables');
+  assert.equal(varsA.rawQuery, '$CBRS', 'rawQuery overridden to the watched query');
+  assert.equal(varsA.__relay_internal__pv__switch, true, 'relay switches preserved verbatim');
+
+  const fmtB = 'key:"EkTR3ftd0adGvSZ_2VhNqg{\\"count\\":20,\\"rawQuery\\":\\"$NVDA\\"}",name:"SearchByRawQuery"';
+  const opB = P.findSearchOperationInSsr(fmtB);
+  assert.ok(opB, 'format B record found');
+  assert.equal(opB.variables.rawQuery, '$NVDA');
+  assert.equal(P.findSearchOperationInSsr('id:"short",name:"Other",variables:{}'), null, 'non-search operations ignored');
+});
+
+test('AH-2332 v0.3.19: operation names and visit diagnostics name the seen ops', () => {
+  assert.equal(P.operationNameFromUrl('https://x.com/i/api/graphql/abc123/SearchByRawQuery?variables=%7B%7D'), 'SearchByRawQuery');
+  assert.equal(P.operationNameFromUrl('https://x.com/i/api/graphql/abc123/ViewerQuery'), 'ViewerQuery');
+  assert.equal(P.operationNameFromUrl('/i/api/graphql/abc123/SearchTimeline'), 'SearchTimeline');
+  assert.equal(P.operationNameFromUrl('https://x.com/api/2/other.json'), null);
+  assert.equal(P.operationNameFromUrl(''), null);
+  const d = P.buildVisitDiagnostics({
+    graphql: {
+      responses: 8, tweets: 0, requests: 9, hookInstalled: true, hookMethod: 'unsafeWindow',
+      searchResponses: 0, ssrPayloads: 1,
+      operationsSeen: { ViewerQuery: 5, SearchByRawQuery: 0, SidebarQuery: 3 },
+      lastDataKeys: ['viewer', 'search_by_raw_query']
+    },
+    capturedDom: 8, capturedGraphql: 0
+  });
+  assert.equal(d.graphql.hookMethod, 'unsafeWindow', 'server diagnostics show which hook installed');
+  assert.equal(d.graphql.searchResponses, 0);
+  assert.equal(d.graphql.ssrPayloads, 1);
+  assert.match(d.graphql.operationsSeen, /ViewerQueryx5/);
+  assert.match(d.graphql.operationsSeen, /SidebarQueryx3/);
+  assert.deepEqual(d.graphql.lastDataKeys, ['viewer', 'search_by_raw_query']);
+  const empty = P.buildVisitDiagnostics({});
+  assert.equal(empty.graphql.operationsSeen, null);
+  assert.equal(empty.graphql.lastDataKeys, null);
+  assert.equal(empty.graphql.hookMethod, null);
+});
+
+test('AH-2332 v0.3.19: relative template URLs resolve against x.com', () => {
+  const req = P.buildCursorPageRequest({
+    url: '/i/api/graphql/abc123/SearchByRawQuery?variables=' + encodeURIComponent(JSON.stringify({ rawQuery: '$NVDA' })),
+    method: 'GET', headers: {}, body: null
+  }, 'CUR2');
+  assert.ok(req, 'relative template builds a page request');
+  assert.match(req.url, /^https:\/\/x\.com\/i\/api\/graphql\/abc123\/SearchByRawQuery/);
+  assert.equal(JSON.parse(new URL(req.url).searchParams.get('variables')).cursor, 'CUR2');
 });
 
 // --- Dig reliability follow-up (AH-2328, v0.3.13): synthetic only. ---

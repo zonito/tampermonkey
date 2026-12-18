@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.18
-// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side.
+// @version      0.3.19
+// @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side. v0.3.19 (AH-2332 iteration 3): live v0.3.18 evidence (Varuna diagnostics 23:03 GMT: hook installed, 3-9 GraphQL requests/load, 0 parsed, search template never stored) proved the search first page never reaches the fetch hook at all — X's Nov 2026 x-web SSR delivers /search as an embedded Relay Result.Ok payload in the HTML, and the GM_addElement page hook can additionally lose the race against X's bundle capturing the native fetch. The direct unsafeWindow patch now installs FIRST (synchronous at document-start, before any page bundle can capture fetch), the page-realm hook is its fallback, the SSR payload is extracted from inline scripts and fed through the same parser (and its embedded SearchByRawQuery operation record seeds the cursor-dig template), the parser falls back to a bounded whole-payload instructions search when the data root moves, and GraphQL health staging now counts search-timeline responses separately from other GraphQL ops so interception vs parsing is diagnosed from operationsSeen/searchResponses counters in Download JSON and server-visible visit diagnostics.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -32,7 +32,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.18';
+  var SCRIPT_VERSION = '0.3.19';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -80,6 +80,24 @@
   // name matcher instead of a silent total capture outage (AH-2262).
   function isGraphqlRequest(url) {
     return String(url || '').indexOf('/graphql/') !== -1;
+  }
+
+  // Operation name from a GraphQL request URL (/graphql/<queryId>/<Op>?...).
+  // Bounded diagnostics only (AH-2332): lets the panel/Download JSON name
+  // WHICH operations the hook actually saw, so a silent search timeline
+  // can be told apart from a renamed operation or an SSR-only page.
+  function operationNameFromUrl(url) {
+    var u = String(url || '');
+    var gi = u.indexOf('/graphql/');
+    if (gi === -1) return null;
+    var rest = u.slice(gi + '/graphql/'.length);
+    var q = rest.indexOf('?');
+    if (q !== -1) rest = rest.slice(0, q);
+    var parts = rest.split('/').filter(function (p) { return p !== ''; });
+    if (parts.length < 2) return null;
+    var name = parts[1];
+    try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
+    return /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ? name : null;
   }
 
   // Source of the page-realm GraphQL hook (AH-2324; CSP-safe delivery
@@ -562,59 +580,277 @@
     return out;
   }
 
+  // Bounded whole-payload search for timeline instruction arrays
+  // (AH-2332): the fast path below reads the known search root, but a
+  // data-root or operation rename must degrade to this structural net
+  // instead of zeroing capture. An instruction array qualifies when
+  // at least one item carries entries/entry/module_items (or the older
+  // addEntries/pinEntry wrappers). Budgets keep pathological payloads
+  // cheap; the same array object is collected once.
+  function collectInstructionArrays(root) {
+    var found = [];
+    if (!root || typeof root !== 'object') return found;
+    var queue = [{ node: root, depth: 0 }];
+    var head = 0;
+    var budget = 6000;
+    var qualifies = function (arr) {
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || typeof it !== 'object' || Array.isArray(it)) continue;
+        if (it.entries || it.entry || it.module_items ||
+          (it.addEntries && it.addEntries.entries) ||
+          (it.pinEntry && it.pinEntry.entry)) return true;
+      }
+      return false;
+    };
+    while (head < queue.length && budget > 0) {
+      var cur = queue[head++];
+      budget -= 1;
+      var node = cur.node;
+      if (!node || typeof node !== 'object') continue;
+      if (Array.isArray(node)) {
+        if (node.length && qualifies(node) && found.indexOf(node) === -1) found.push(node);
+        if (cur.depth >= 14) continue;
+        for (var a = 0; a < node.length; a++) queue.push({ node: node[a], depth: cur.depth + 1 });
+      } else {
+        if (cur.depth >= 14) continue;
+        var keys = Object.keys(node);
+        for (var k = 0; k < keys.length; k++) queue.push({ node: node[keys[k]], depth: cur.depth + 1 });
+      }
+    }
+    return found;
+  }
+
+  function instructionEntries(inst) {
+    var out = [];
+    if (inst.entries) out = out.concat(inst.entries);
+    if (inst.addEntries && inst.addEntries.entries) out = out.concat(inst.addEntries.entries);
+    if (inst.entry) out.push(inst.entry);
+    if (inst.pinEntry && inst.pinEntry.entry) out.push(inst.pinEntry.entry);
+    return out;
+  }
+
   // Parse a full search GraphQL response object (SearchTimeline, now
-  // SearchByRawQuery; same data root). Returns { tweets, bottomCursor }.
-  // Supports both the Relay snake_case shape (entry_id/cursor_type/
-  // __typename/TimelineAddToModule) and the legacy shape. Unknown shapes
-  // return zero tweets, never throw.
+  // SearchByRawQuery; same data root). Returns { tweets, bottomCursor,
+  // timelineFound }. Supports both the Relay snake_case shape
+  // (entry_id/cursor_type/__typename/TimelineAddToModule) and the
+  // legacy shape. When the known root carries no instructions, a
+  // bounded whole-payload search looks for instruction arrays anywhere
+  // (root/operation renames). timelineFound reports whether any
+  // instruction array with entries was present, so callers can count
+  // search-timeline responses separately from other GraphQL traffic
+  // (AH-2332 stage diagnosis). Unknown shapes return zero tweets,
+  // never throw.
   function parseTimelineJson(json, query) {
-    var out = { tweets: [], bottomCursor: null };
+    var out = { tweets: [], bottomCursor: null, timelineFound: false };
     try {
       var data = json && json.data;
       var timeline = data && data.search_by_raw_query &&
         data.search_by_raw_query.search_timeline &&
         data.search_by_raw_query.search_timeline.timeline;
-      var instructions = (timeline && timeline.instructions) || [];
-      for (var i = 0; i < instructions.length; i++) {
-        var inst = instructions[i] || {};
-        // TimelineReplaceEntry / TimelinePinEntry carry the tweet under
-        // .entry; parse it like any other entry (dedupe is separate).
-        var entries = inst.entries || (inst.entry ? [inst.entry] : []);
-        for (var j = 0; j < entries.length; j++) {
-          var entry = entries[j] || {};
-          var content = entry.content || {};
-          var entryId = String(entry.entry_id || entry.entryId || '');
-          // Cursor fields ride on content or one level deeper
-          // (content.content) in the Relay shape.
-          var innerContent = content.content || {};
-          var cursorType = content.cursor_type || content.cursorType ||
-            innerContent.cursor_type || innerContent.cursorType || null;
-          var cursorValue = content.value || innerContent.value || null;
-          var looksBottom = cursorType === 'Bottom' ||
-            /(?:^|-)(?:cursor-bottom|bottom-cursor)(?:-|$)/.test(entryId);
-          var looksCursor = !!cursorType ||
-            content.__typename === 'TimelineTimelineCursor' ||
-            innerContent.__typename === 'TimelineTimelineCursor' ||
-            /(?:^|-)(?:cursor-(?:top|bottom|showmore|gap)|(?:top|bottom|showmore)-cursor)(?:-|$)/.test(entryId);
-          if (looksBottom) {
-            if (cursorValue) out.bottomCursor = String(cursorValue);
-            continue;
+      var instructionLists = [];
+      var rootInstructions = (timeline && timeline.instructions) || null;
+      if (Array.isArray(rootInstructions) && rootInstructions.length) {
+        instructionLists.push(rootInstructions);
+      } else {
+        instructionLists = collectInstructionArrays(json);
+      }
+      for (var li = 0; li < instructionLists.length; li++) {
+        var instructions = instructionLists[li] || [];
+        for (var i = 0; i < instructions.length; i++) {
+          var inst = instructions[i] || {};
+          // TimelineReplaceEntry / TimelinePinEntry carry the tweet under
+          // .entry; parse it like any other entry (dedupe is separate).
+          var entries = instructionEntries(inst);
+          if (entries.length || (inst.module_items && inst.module_items.length)) {
+            out.timelineFound = true;
           }
-          if (looksCursor) continue;
-          var tweet = extractTweetFromEntry(entry, query);
-          if (tweet) { out.tweets.push(tweet); continue; }
-          tweetsFromModuleEntry(entry, query, out.tweets);
-        }
-        // TimelineAddToModule carries new items under module_items[].
-        if (inst.module_items && inst.module_items.length) {
-          tweetsFromModuleEntry({
-            entry_id: inst.module_entry_id || '',
-            content: { items: inst.module_items }
-          }, query, out.tweets);
+          for (var j = 0; j < entries.length; j++) {
+            var entry = entries[j] || {};
+            var content = entry.content || {};
+            var entryId = String(entry.entry_id || entry.entryId || '');
+            // Cursor fields ride on content or one level deeper
+            // (content.content) in the Relay shape.
+            var innerContent = content.content || {};
+            var cursorType = content.cursor_type || content.cursorType ||
+              innerContent.cursor_type || innerContent.cursorType || null;
+            var cursorValue = content.value || innerContent.value || null;
+            var looksBottom = cursorType === 'Bottom' ||
+              /(?:^|-)(?:cursor-bottom|bottom-cursor)(?:-|$)/.test(entryId);
+            var looksCursor = !!cursorType ||
+              content.__typename === 'TimelineTimelineCursor' ||
+              innerContent.__typename === 'TimelineTimelineCursor' ||
+              /(?:^|-)(?:cursor-(?:top|bottom|showmore|gap)|(?:top|bottom|showmore)-cursor)(?:-|$)/.test(entryId);
+            if (looksBottom) {
+              if (cursorValue) out.bottomCursor = String(cursorValue);
+              continue;
+            }
+            if (looksCursor) continue;
+            var tweet = extractTweetFromEntry(entry, query);
+            if (tweet) { out.tweets.push(tweet); continue; }
+            tweetsFromModuleEntry(entry, query, out.tweets);
+          }
+          // TimelineAddToModule carries new items under module_items[].
+          if (inst.module_items && inst.module_items.length) {
+            tweetsFromModuleEntry({
+              entry_id: inst.module_entry_id || '',
+              content: { items: inst.module_items }
+            }, query, out.tweets);
+          }
         }
       }
     } catch (e) { /* malformed payload: zero tweets, caller logs the shape */ }
     return out;
+  }
+
+  // ---- SSR payload capture (AH-2332) ----
+  // X's Nov 2026 x-web frontend server-renders /search: the first page
+  // arrives as embedded Relay result records in inline scripts —
+  //   $R[n]={kind:"Result.Ok",value:"{\"data\":{...}}"}
+  // — and is hydrated without any client fetch, so a fetch/XHR hook
+  // never sees the search response (live proof 18 Dec 2026: hook
+  // installed, 3-9 other GraphQL responses/load, 0 parsed, search
+  // request template never stored). These pure helpers extract those
+  // payloads (and the page's own SearchByRawQuery operation record,
+  // format A/B) from script text so the browser section can feed them
+  // through the same parser and seed the cursor-dig template.
+  // Everything is bounded: literal size, match count, payload count.
+
+  // Slice the JS string literal whose opening quote is at `start`.
+  // Returns { literal, end } (end = index of closing quote) or null.
+  function sliceJsStringLiteral(text, start) {
+    if (!text || text.charAt(start) !== '"') return null;
+    var i = start + 1;
+    while (i < text.length) {
+      var ch = text.charAt(i);
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === '"') return { literal: text.slice(start, i + 1), end: i };
+      i += 1;
+    }
+    return null;
+  }
+
+  function extractSsrGraphqlPayloads(scriptText) {
+    var out = [];
+    var text = String(scriptText || '');
+    if (text.indexOf('Result.Ok') === -1) return out;
+    var re = /kind\s*:\s*"Result\.Ok"\s*,\s*value\s*:\s*"/g;
+    var m;
+    var tried = 0;
+    while ((m = re.exec(text)) !== null && tried < 24 && out.length < 8) {
+      tried += 1;
+      var sliced = sliceJsStringLiteral(text, m.index + m[0].length - 1);
+      if (!sliced || sliced.literal.length > 4000000) continue;
+      var decoded;
+      try { decoded = JSON.parse(sliced.literal); } catch (e) { continue; }
+      if (typeof decoded !== 'string') continue;
+      if (decoded.indexOf('tweet_results') === -1 && decoded.indexOf('instructions') === -1) continue;
+      try {
+        var obj = JSON.parse(decoded);
+        if (obj && typeof obj === 'object') out.push(obj);
+      } catch (e) { /* not a JSON payload: skip */ }
+    }
+    return out;
+  }
+
+  // Slice the balanced {...} object starting at `start` (string-aware).
+  function sliceBalancedObject(text, start) {
+    var depth = 0;
+    var quote = null;
+    for (var i = start; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (quote) {
+        if (ch === '\\') i += 1;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) return text.slice(start, i + 1);
+      }
+    }
+    return text.slice(start);
+  }
+
+  // Repair a JS object literal (bare keys, !0/!1, void 0, $R[n]
+  // back-references degrade to null) and parse it as JSON.
+  function ssrLiteralToJsonObject(literal) {
+    var text = String(literal || '')
+      .replace(/!0\b/g, 'true')
+      .replace(/!1\b/g, 'false')
+      .replace(/:void 0\b/g, ':null')
+      .replace(/([{,]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:/g, '$1"$2":')
+      .replace(/:\s*\$R\[\d+\]/g, ':null');
+    try {
+      var parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      return parsed;
+    } catch (e) { return null; }
+  }
+
+  // Find the page's own search operation record in SSR script text:
+  //   A. id:"<queryId>",name:"<Op>",variables:{...}
+  //   B. key:"<queryId>{<JSON>}",name:"<Op>"
+  // Returns { queryId, operationName, variables } or null.
+  function findSearchOperationInSsr(scriptText) {
+    var text = String(scriptText || '');
+    var i, m;
+    var reA = /id:"([A-Za-z0-9_-]{10,44})",name:"([A-Za-z][A-Za-z0-9_]*)",variables:/g;
+    while ((m = reA.exec(text)) !== null) {
+      if (SEARCH_OPERATION_NAMES.indexOf(m[2]) === -1) continue;
+      var open = text.indexOf('{', m.index + m[0].length);
+      if (open === -1) continue;
+      var variables = ssrLiteralToJsonObject(sliceBalancedObject(text, open));
+      if (variables) return { queryId: m[1], operationName: m[2], variables: variables };
+    }
+    var reB = /key:"([A-Za-z0-9_-]{10,44})\{/g;
+    while ((m = reB.exec(text)) !== null) {
+      // Match ends at the '{' inside the string; the opening quote is
+      // queryId-length + 1 before it.
+      var braceAt = m.index + m[0].length - 1;
+      var sliced = sliceJsStringLiteral(text, braceAt - m[1].length - 1);
+      if (!sliced) continue;
+      var named = /^,name:"([A-Za-z][A-Za-z0-9_]*)"/.exec(text.slice(sliced.end + 1, sliced.end + 200));
+      if (!named || SEARCH_OPERATION_NAMES.indexOf(named[1]) === -1) continue;
+      var decoded;
+      try { decoded = JSON.parse(sliced.literal); } catch (e) { continue; }
+      if (typeof decoded !== 'string') continue;
+      var innerBrace = decoded.indexOf('{');
+      if (innerBrace === -1) continue;
+      try {
+        var parsedB = JSON.parse(decoded.slice(innerBrace));
+        if (parsedB && typeof parsedB === 'object' && !Array.isArray(parsedB)) {
+          return { queryId: m[1], operationName: named[1], variables: parsedB };
+        }
+      } catch (e) { /* keep searching */ }
+    }
+    return null;
+  }
+
+  // Build a cursor-dig request template from an SSR-discovered search
+  // operation: the page's variable template verbatim (relay switches
+  // included) with rawQuery overridden to the watched query. Headers
+  // are whatever the hook captured from X's own GraphQL calls (may be
+  // empty; replay then simply fails and the scroll dig carries).
+  function buildSsrSearchTemplate(operation, rawQuery, headers) {
+    if (!operation || !operation.queryId || !operation.operationName || !operation.variables) return null;
+    var vars = {};
+    var srcVars = operation.variables;
+    for (var k in srcVars) {
+      if (Object.prototype.hasOwnProperty.call(srcVars, k)) vars[k] = srcVars[k];
+    }
+    if (rawQuery) vars.rawQuery = String(rawQuery);
+    var params;
+    try { params = new URLSearchParams({ variables: JSON.stringify(vars) }); }
+    catch (e) { return null; }
+    return {
+      url: 'https://x.com/i/api/graphql/' + operation.queryId + '/' + operation.operationName + '?' + params.toString(),
+      method: 'GET',
+      headers: headers || {},
+      body: null
+    };
   }
 
   // DOM fallback. The jf frontend dropped the data-testid tweet markup
@@ -825,7 +1061,9 @@
     }
     var body = (typeof t.body === 'string' && t.body) ? t.body : null;
     try {
-      var url = new URL(String(t.url));
+      var url = null;
+      try { url = new URL(String(t.url)); }
+      catch (e) { url = new URL(String(t.url), 'https://x.com'); }
       if (method !== 'GET' && body) {
         var parsedBody = JSON.parse(body);
         if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) return null;
@@ -947,6 +1185,23 @@
         tweetsParsed: Math.max(0, Math.floor(Number(gql.tweets)) || 0),
         requests: Math.max(0, Math.floor(Number(gql.requests)) || 0),
         hookInstalled: !!gql.hookInstalled,
+        hookMethod: gql.hookMethod ? String(gql.hookMethod).slice(0, 40) : null,
+        searchResponses: Math.max(0, Math.floor(Number(gql.searchResponses)) || 0),
+        ssrPayloads: Math.max(0, Math.floor(Number(gql.ssrPayloads)) || 0),
+        operationsSeen: (function () {
+          var ops = gql.operationsSeen;
+          if (!ops || typeof ops !== 'object') return null;
+          var names = Object.keys(ops).sort();
+          if (!names.length) return null;
+          return names.slice(0, 12).map(function (n) {
+            return String(n).slice(0, 40) + 'x' + (Math.max(0, Math.floor(Number(ops[n])) || 0));
+          }).join(',').slice(0, 200) || null;
+        })(),
+        lastDataKeys: (function () {
+          var keys = gql.lastDataKeys;
+          if (!Array.isArray(keys) || !keys.length) return null;
+          return keys.slice(0, 8).map(function (k) { return String(k).slice(0, 40); });
+        })(),
         capturedDom: Math.max(0, Math.floor(Number(o.capturedDom)) || 0),
         capturedGraphql: Math.max(0, Math.floor(Number(o.capturedGraphql)) || 0)
       },
@@ -1781,22 +2036,28 @@
   // capture health (which covers total capture failure); any parsed
   // GraphQL tweet resets the streak. Paused sessions prove nothing.
   // Which GraphQL pipeline stage died (AH-2332), from this load's
-  // counters: interception = no GraphQL response ever reached the
-  // parser (hook not installed — e.g. CSP-blocked — or installed but
-  // X captured the native fetch before it); parsing = responses
-  // reached the parser but yielded zero tweets (empty bodies, JSON
-  // parse failures, or a response-shape change); delivery = tweets
-  // were parsed but none were fresh enough to reach the queue while
-  // DOM capture kept delivering. '' when no stage is dead.
+  // counters: interception = no SEARCH-TIMELINE response ever reached
+  // the parser (hook not installed — e.g. CSP-blocked — X captured
+  // the native fetch before it, or the search page is SSR-rendered
+  // so no search fetch exists; other GraphQL ops arriving does NOT
+  // count, which mislabeled the v0.3.15-0.3.18 live failure as
+  // parsing); parsing = search-timeline responses reached the parser
+  // but yielded zero tweets (empty bodies, JSON parse failures, or a
+  // response-shape change); delivery = tweets were parsed but none
+  // were fresh enough to reach the queue while DOM capture kept
+  // delivering. '' when no stage is dead. Legacy callers that only
+  // supply responsesThisLoad keep the old responses>0 = parsing rule.
   function graphqlFailureStage(input) {
     var o = input || {};
     var parsed = Number(o.graphqlTweetsThisLoad) || 0;
-    var responses = Number(o.responsesThisLoad) || 0;
+    var searchResponses = typeof o.searchResponsesThisLoad !== 'undefined'
+      ? (Number(o.searchResponsesThisLoad) || 0)
+      : (Number(o.responsesThisLoad) || 0);
     if (parsed > 0) {
       var freshProvided = typeof o.freshGraphqlThisLoad !== 'undefined';
       return (freshProvided && !(Number(o.freshGraphqlThisLoad) > 0)) ? 'delivery' : '';
     }
-    if (responses > 0) return 'parsing';
+    if (searchResponses > 0) return 'parsing';
     return 'interception';
   }
 
@@ -1805,10 +2066,10 @@
     if (z < 2) return '';
     var lead = 'GraphQL capture delivered nothing in ' + z + ' refreshes while DOM capture worked';
     if (stage === 'interception') {
-      return lead + ' — interception dead (no GraphQL response reached the hook), backfill only sees the rendered viewport, check CSP hook install';
+      return lead + ' — interception dead (no search-timeline response reached the hook), backfill only sees the rendered viewport, check SSR capture / hook install';
     }
     if (stage === 'parsing') {
-      return lead + ' — parsing dead (GraphQL responses arrived but yielded 0 tweets), backfill only sees the rendered viewport, check X GraphQL shape change';
+      return lead + ' — parsing dead (search GraphQL responses arrived but yielded 0 tweets), backfill only sees the rendered viewport, check X GraphQL shape change';
     }
     if (stage === 'delivery') {
       return lead + ' — delivery dead (tweets parsed but none reached the queue), backfill only sees the rendered viewport, check ingest/queue path';
@@ -2582,7 +2843,7 @@
     capturedThisLoadIds: new Set(),
     capturedBySource: { graphql: 0, dom: 0 },
     graphqlStage: '',
-    graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '' },
+    graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '', searchResponses: 0, operationsSeen: {}, lastDataKeys: [], ssrPayloads: 0, lastSearchUrl: '', lastGraphqlHeaders: null },
     // AH-2328 v0.3.18: last search request X itself made (cursor-dig
     // template), newest bottom cursor seen, widest tick gap this load.
     searchRequestTemplate: null,
@@ -3214,7 +3475,22 @@
     return fresh.length;
   }
 
-  function handleTimelineJson(json) {
+  // Record which GraphQL operation a request/response belonged to
+  // (bounded diagnostics, AH-2332): the live failure mode is the hook
+  // seeing plenty of GraphQL but never the search operation, and the
+  // stage diagnosis needs the operation names to prove it.
+  function noteGraphqlOperation(url) {
+    try {
+      var op = operationNameFromUrl(url);
+      if (!op) return;
+      var ops = state.graphqlStats.operationsSeen;
+      if (!ops || typeof ops !== 'object') { ops = {}; state.graphqlStats.operationsSeen = ops; }
+      if (Object.keys(ops).length >= 24 && !ops[op]) return;
+      ops[op] = (ops[op] || 0) + 1;
+    } catch (e) { /* diagnostics are best-effort */ }
+  }
+
+  function handleTimelineJson(json, sourceUrl) {
     var q = currentQuery();
     var parsed;
     try { parsed = parseTimelineJson(json, q); } catch (e) { log('parse error', e); return; }
@@ -3224,17 +3500,29 @@
     state.graphqlStats.responses += 1;
     state.graphqlStats.tweets += parsed.tweets.length;
     state.graphqlStats.lastAtMs = Date.now();
+    // Search-timeline responses counted separately from all GraphQL
+    // (AH-2332): other operations (viewer, sidebar, ...) arriving is
+    // not evidence the search response reached the parser.
+    if (parsed.timelineFound) {
+      state.graphqlStats.searchResponses += 1;
+      if (sourceUrl) state.graphqlStats.lastSearchUrl = String(sourceUrl);
+      try {
+        if (json && json.data && typeof json.data === 'object') {
+          state.graphqlStats.lastDataKeys = Object.keys(json.data).slice(0, 8);
+        }
+      } catch (e) { /* diagnostics are best-effort */ }
+    }
     // AH-2328 v0.3.18: freshest bottom cursor feeds the cursor dig.
     if (parsed.bottomCursor) state.lastBottomCursor = parsed.bottomCursor;
     if (!parsed.tweets.length) { state.graphqlStats.empty += 1; return; }
     ingestTweets(parsed.tweets, 'graphql');
   }
 
-  function handleTimelineText(text) {
+  function handleTimelineText(text, sourceUrl) {
     if (!text) return;
     var json;
     try { json = JSON.parse(text); } catch (e) { state.graphqlStats.parseFailures += 1; return; }
-    handleTimelineJson(json);
+    handleTimelineJson(json, sourceUrl);
   }
 
   // Cursor-dig template capture (AH-2328 v0.3.18): serialize any
@@ -3282,6 +3570,48 @@
       state.searchRequestTemplate = template;
       if (changed) log('cursor dig: search request template captured (' + template.method + ')');
     } catch (e) { /* template capture is best-effort; scroll dig remains */ }
+  }
+
+  // SSR GraphQL capture (AH-2332): the x-web /search first page is
+  // server-rendered — its Relay payload sits in inline scripts as
+  // Result.Ok records and no search fetch ever happens on load.
+  // Extract those payloads and run them through the same parser as
+  // fetched responses; also seed the cursor-dig template from the
+  // page's own embedded SearchByRawQuery operation record when no
+  // live request template has been captured. Returns payloads fed.
+  function captureSsrTimeline() {
+    var fed = 0;
+    try {
+      var scripts = document.scripts;
+      if (!scripts) return 0;
+      var scanned = 0;
+      for (var i = 0; i < scripts.length && scanned < 40; i++) {
+        var t = '';
+        try { t = scripts[i].textContent || ''; } catch (e) { continue; }
+        if (!t || (t.indexOf('Result.Ok') === -1 && t.indexOf('SearchByRawQuery') === -1 && t.indexOf('SearchTimeline') === -1)) continue;
+        scanned += 1;
+        var payloads = [];
+        try { payloads = extractSsrGraphqlPayloads(t); } catch (e) { payloads = []; }
+        for (var p = 0; p < payloads.length; p++) {
+          state.graphqlStats.ssrPayloads += 1;
+          handleTimelineJson(payloads[p], 'ssr');
+          fed += 1;
+        }
+        if (!state.searchRequestTemplate) {
+          var op = null;
+          try { op = findSearchOperationInSsr(t); } catch (e) { op = null; }
+          if (op) {
+            var tpl = buildSsrSearchTemplate(op, currentQuery(), state.graphqlStats.lastGraphqlHeaders || {});
+            if (tpl && buildCursorPageRequest(tpl, 'xfc-probe-cursor')) {
+              state.searchRequestTemplate = tpl;
+              log('cursor dig: search request template seeded from SSR operation record ' + op.operationName);
+            }
+          }
+        }
+      }
+      if (fed) log('SSR GraphQL capture fed', fed, 'embedded payload(s) through the parser');
+    } catch (e) { /* SSR capture is best-effort; DOM capture still runs */ }
+    return fed;
   }
 
   // Live visit diagnostics snapshot for the next batch (AH-2328
@@ -3352,7 +3682,8 @@
           if (detail && typeof detail.text === 'string') {
             state.graphqlStats.requests += 1;
             if (typeof detail.url === 'string' && detail.url) state.graphqlStats.lastUrl = detail.url;
-            handleTimelineText(detail.text);
+            try { noteGraphqlOperation(detail.url); } catch (e) { /* diagnostics best-effort */ }
+            handleTimelineText(detail.text, detail.url);
           }
         } catch (e) { /* a bad payload never breaks the page hook */ }
       });
@@ -3407,33 +3738,49 @@
   }
 
   function installInterceptors() {
-    // Tampermonkey userscripts run in a sandbox, so patching the sandbox
-    // window.fetch never sees the page's own requests. The page-realm
-    // hook goes first (GM_addElement delivery is CSP-exempt, AH-2332);
-    // when no page-realm hook can install, the direct patch below wraps
-    // fetch/XHR on the page window from this userscript context —
-    // unsafeWindow assignment is not inline script execution, so page
-    // CSP does not block it either.
+    // Interception order (AH-2332, v0.3.19): the direct unsafeWindow
+    // patch installs FIRST, synchronously at document-start. Assigning
+    // unsafeWindow.fetch from the userscript context is not inline
+    // script execution (page CSP cannot block it), and because it
+    // lands before any page bundle executes, a bundle that captures
+    // `window.fetch` at init captures the WRAPPED function. The
+    // GM_addElement page-realm hook (CSP-exempt delivery, AH-2332)
+    // is the fallback for when the direct patch cannot wrap fetch —
+    // installing it first was the v0.3.15-0.3.18 live failure mode:
+    // GM_addElement execution can lag the entry bundle, which then
+    // kept the native fetch, and the search request never reached
+    // the hook (no template stored, 0 parsed, other ops arriving).
+    // Note the fetch hook alone can never see the SSR first page;
+    // captureSsrTimeline covers that path at init.
     var host = window;
     try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) host = unsafeWindow; } catch (e) { /* window fallback */ }
     if (host.__xfcHooked) return;
     host.__xfcHooked = true;
+    if (installDirectPatch(host)) return;
     if (installPageRealmHook(host)) return;
-    installDirectPatch(host);
   }
 
-  // Direct unsafeWindow patch (fallback): wrap the page window's
-  // fetch/XHR from the userscript context. X calls the search GraphQL
-  // operation over fetch on the search page; clone the response so the
-  // page keeps its own copy. Request/response counters feed the stage
-  // diagnosis (AH-2332): requests seen but no tweets parsed names
-  // parsing downstream, zero requests names interception.
+  // Direct unsafeWindow patch (primary since v0.3.19, AH-2332): wrap
+  // the page window's fetch/XHR from the userscript context,
+  // synchronously at document-start so X's bundle captures the
+  // wrapped fetch even when it saves a reference at init. X calls
+  // the search GraphQL operation over fetch on the search page;
+  // clone the response so the page keeps its own copy. Returns true
+  // when fetch was wrapped. Request/response counters feed the
+  // stage diagnosis (AH-2332): searchResponses seen but no tweets
+  // parsed names parsing downstream, zero search responses names
+  // interception (other GraphQL ops still counted in operationsSeen).
+  // NOTE: extracted verbatim by x-feed-collector.test.mjs — new
+  // cross-section helpers must be typeof-guarded here.
   function installDirectPatch(host) {
     var wrappedAny = false;
+    var wrappedFetch = false;
     try {
       var origFetch = host.fetch;
+      if (origFetch && origFetch.__xfcDirectWrapped) return true;
       if (origFetch) {
         wrappedAny = true;
+        wrappedFetch = true;
         host.fetch = function (input, init) {
           var url = '';
           try {
@@ -3458,20 +3805,33 @@
           } catch (e) { /* best-effort */ }
           var p = origFetch.apply(this, arguments);
           // Name-matched search requests, plus a generic GraphQL net:
-          // parseTimelineJson only reads the search root, so other
-          // operations yield zero tweets and a future rename cannot
-          // silently zero capture again (AH-2262).
+          // other operations yield zero tweets (counted in
+          // operationsSeen) and a future rename cannot silently zero
+          // capture again (AH-2262, AH-2332 generic parser fallback).
           if (isSearchTimelineRequest(url, bodyText) || isGraphqlRequest(url)) {
             state.graphqlStats.requests += 1;
             if (url) state.graphqlStats.lastUrl = url;
+            try { if (typeof noteGraphqlOperation === 'function') noteGraphqlOperation(url); } catch (e) { /* ignore */ }
+            // Keep the freshest auth-bearing GraphQL headers so an
+            // SSR-seeded cursor template can replay (AH-2332).
+            try {
+              var hdrs = (init && init.headers) || (input && input.headers);
+              var plain = (hdrs && typeof serializeRequestHeaders === 'function') ? serializeRequestHeaders(hdrs) : null;
+              if (plain) {
+                var hasAuth = false;
+                for (var hk in plain) { if (String(hk).toLowerCase() === 'authorization') hasAuth = true; }
+                if (hasAuth) state.graphqlStats.lastGraphqlHeaders = plain;
+              }
+            } catch (e) { /* headers are best-effort */ }
             p.then(function (resp) {
               try {
-                resp.clone().text().then(handleTimelineText).catch(function () { /* ignore */ });
+                resp.clone().text().then(function (t) { handleTimelineText(t, url); }).catch(function () { /* ignore */ });
               } catch (e) { /* ignore */ }
             }).catch(function () { /* network error is the page's problem */ });
           }
           return p;
         };
+        try { host.fetch.__xfcDirectWrapped = true; } catch (e) { /* ignore */ }
       }
     } catch (e) { log('fetch wrap failed', e); }
 
@@ -3479,6 +3839,8 @@
     try {
       var proto = host.XMLHttpRequest && host.XMLHttpRequest.prototype;
       if (!proto) throw new Error('no page XMLHttpRequest');
+      if (proto.__xfcHooked) throw new Error('xhr already hooked');
+      proto.__xfcHooked = true;
       wrappedAny = true;
       var origOpen = proto.open;
       var origSend = proto.send;
@@ -3505,10 +3867,11 @@
         if (isSearchTimelineRequest(xhr.__xfcUrl, bodyText) || isGraphqlRequest(xhr.__xfcUrl)) {
           state.graphqlStats.requests += 1;
           if (xhr.__xfcUrl) state.graphqlStats.lastUrl = xhr.__xfcUrl;
+          try { if (typeof noteGraphqlOperation === 'function') noteGraphqlOperation(xhr.__xfcUrl); } catch (e) { /* ignore */ }
           xhr.addEventListener('load', function () {
             try {
-              if (xhr.responseText) handleTimelineText(xhr.responseText);
-              else if (xhr.response && typeof xhr.response === 'object') handleTimelineJson(xhr.response);
+              if (xhr.responseText) handleTimelineText(xhr.responseText, xhr.__xfcUrl);
+              else if (xhr.response && typeof xhr.response === 'object') handleTimelineJson(xhr.response, xhr.__xfcUrl);
             } catch (e) { /* ignore */ }
           });
         }
@@ -3519,6 +3882,7 @@
       state.graphqlStats.hookInstalled = true;
       if (!state.graphqlStats.hookMethod) state.graphqlStats.hookMethod = 'unsafeWindow';
     }
+    return wrappedFetch;
   }
 
   // Late page-realm hook retry (AH-2328): installInterceptors runs at
@@ -3533,6 +3897,10 @@
     try {
       var host = pageWindow();
       if (!host || host.__xfcPageHooked) return;
+      // Direct patch already wraps fetch (v0.3.19 primary path): a page
+      // hook on top would double-emit every response. Only retry the
+      // page-realm hook when fetch is still unwrapped.
+      if (host.fetch && host.fetch.__xfcDirectWrapped) return;
       // Re-attempts injection only (the listener from the first attempt
       // is reused); a CSP-blocked first attempt can still succeed here
       // once the DOM exists for GM_addElement/inline insertion.
@@ -4504,6 +4872,7 @@
       graphqlTweetsThisLoad: state.graphqlStats.tweets,
       freshGraphqlThisLoad: state.capturedBySource.graphql,
       responsesThisLoad: state.graphqlStats.responses,
+      searchResponsesThisLoad: state.graphqlStats.searchResponses,
       requestsThisLoad: state.graphqlStats.requests,
       hookInstalled: state.graphqlStats.hookInstalled,
       domCapturedThisLoad: state.capturedBySource.dom,
@@ -4817,7 +5186,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored } };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -5047,6 +5416,15 @@
     // in the panel and attempt recovery when refreshes stop moving.
     recordLandedOnLoad();
     state.domTimer = setInterval(scanDom, 10000);
+    // SSR GraphQL capture first (AH-2332): the x-web search first page
+    // is embedded in the document, not fetched; feeding it before the
+    // DOM scan makes (graphql) the last-capture source on a normal
+    // load and seeds the cursor-dig template + bottom cursor. One
+    // delayed rescan covers payloads streamed in after DOMContentLoaded.
+    var ssrFed = captureSsrTimeline();
+    if (!ssrFed) {
+      setTimeout(function () { captureSsrTimeline(); }, 3000);
+    }
     // Catch already-rendered tweets immediately, then watch for new
     // cells (observer callbacks are not timer-throttled when hidden).
     scanDom();
