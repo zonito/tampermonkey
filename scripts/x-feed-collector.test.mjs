@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.22, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.22/);
+test('header: search pages only, v0.3.23, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.23/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.22(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.21(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.20(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.19(\s|$)/);
@@ -398,7 +399,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.22');
+  assert.equal(payload.version, '0.3.23');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1095,11 +1096,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.22');
+  assert.equal(P.SCRIPT_VERSION, '0.3.23');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.22', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.22');
+  assert.equal(P.formatVersionLabel(), 'v0.3.23', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.23');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1155,11 +1156,16 @@ test('AH-2287 wiring: collapsed settings, dropdown interval, link download, wrap
   assert.match(src, /makeEl\('div', PANEL_SHORT_NOTE\)/);
   assert.match(src, /\.xfc-details\{display:none/, 'details start collapsed');
   assert.match(src, /detailsEl\.style\.display = open \? 'block' : 'none'/);
-  // No truncation: wider panel, values wrap in full.
+  // No truncation: wider panel, values wrap in full. AH-2355 scopes
+  // the one-line ellipsis treatment to the minimized summary only;
+  // panel rows keep wrapping in full.
   assert.match(src, /width:300px/);
   assert.match(src, /overflow-wrap:anywhere/);
-  assert.doesNotMatch(src, /text-overflow:ellipsis/);
-  assert.doesNotMatch(src, /white-space:nowrap/);
+  const rowRule = (src.match(/\.xfc-row span:last-child\{[^}]+\}/) || [''])[0];
+  assert.doesNotMatch(rowRule, /text-overflow:ellipsis/, 'panel rows still wrap in full (AH-2355)');
+  assert.doesNotMatch(rowRule, /white-space:nowrap/, 'panel rows still wrap in full (AH-2355)');
+  assert.match(src, /\.xfc-summary\{[^}]*white-space:nowrap/, 'AH-2355: summary line is one line by design');
+  assert.match(src, /\.xfc-summary\{[^}]*text-overflow:ellipsis/, 'AH-2355: summary clips, never overflows');
   assert.doesNotMatch(src, /max-width:150px/);
   // Version and next-rotation rows are wired into the panel update.
   assert.match(src, /formatVersionLabel\(SCRIPT_VERSION\)/);
@@ -1190,7 +1196,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.22');
+  assert.equal(P.parseScriptVersion(src), '0.3.23');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -3180,4 +3186,118 @@ test('AH-2328 v0.3.22 wiring: persisted consecutive ladder, search-success reset
   assert.match(src, /handleTimelineText\(text, req\.url, lastRespStatus\)/, 'cursor pages carry url+status so successes reset the ladder');
   assert.match(src, /\.catch\(function \(\) \{[\s\S]*?cursorPacingDelayMs\(\{ lastFetchAtMs: lastFetchAtMs, nowMs: Date\.now\(\) \}\)/,
     'cursor failure retries are paced like successful pages');
+});
+
+// --- Panel health glance (AH-2355, v0.3.23): synthetic fixtures only. ---
+
+test('AH-2355: capture freshness — 15 min window, never-captured is stale', () => {
+  const now = 1000000000000;
+  assert.equal(P.PANEL_STALE_MS, 15 * 60 * 1000);
+  assert.equal(P.panelCaptureIsFresh(now, now - 1000), true);
+  assert.equal(P.panelCaptureIsFresh(now, now - P.PANEL_STALE_MS), true, 'exactly one cycle old is still fresh');
+  assert.equal(P.panelCaptureIsFresh(now, now - P.PANEL_STALE_MS - 1), false, 'older than one cycle is stale');
+  assert.equal(P.panelCaptureIsFresh(now, null), false, 'never captured is not fresh');
+  assert.equal(P.panelCaptureIsFresh(now, 0), false);
+  assert.equal(P.panelCaptureIsFresh(0, now), false);
+  assert.equal(P.panelCaptureIsFresh(now, now + 5000), true, 'clock skew ahead still counts fresh');
+  assert.equal(P.panelCaptureIsFresh(now, now - 2000, 1000), false, 'custom window honored');
+});
+
+test('AH-2355: status dot — green fresh, amber warning/stale, red paused/stopped/unreachable', () => {
+  const now = 1000000000000;
+  const fresh = now - 60000;
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh }), 'green');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, hasWarning: true }), 'amber', 'warning active goes amber even when fresh');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: now - P.PANEL_STALE_MS - 1 }), 'amber', 'stale capture goes amber');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: null }), 'amber', 'never captured goes amber');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, paused: true }), 'red', 'paused is red');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, stopped: true }), 'red', 'stopped is red');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, collectorStatus: 'unreachable' }), 'red', 'unreachable collector is red');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, collectorStatus: 'paused' }), 'red');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: null, paused: true, hasWarning: true }), 'red', 'red outranks amber');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, collectorStatus: 'ok' }), 'green');
+  assert.equal(P.derivePanelStatus({ nowMs: now, lastCaptureAtMs: fresh, collectorStatus: 'sending' }), 'green');
+  assert.equal(P.derivePanelStatus({}), 'amber', 'missing state reads stale, never green');
+});
+
+test('AH-2355: summary line — healthy carries counts/time/chunk, never query text', () => {
+  const at = new Date(2026, 11, 19, 11, 35).getTime();
+  assert.equal(P.formatPanelSummary({ capturedCount: 102, lastCaptureAtMs: at, lastCaptureSource: 'dom', chunkLabel: '2/2' }),
+    '102 captured, last 11:35 (dom), chunk 2/2');
+  assert.equal(P.formatPanelSummary({ capturedCount: 0, lastCaptureAtMs: null, chunkLabel: '1/2' }),
+    '0 captured, last -, chunk 1/2');
+  assert.equal(P.formatPanelSummary({ capturedCount: 3, lastCaptureAtMs: at, chunkLabel: '-' }),
+    '3 captured, last 11:35', 'no chunk segment without a chunk');
+  assert.equal(P.formatPanelSummary({ capturedCount: 3, lastCaptureAtMs: at, lastCaptureSource: 'graphql', chunkLabel: '1/1' }),
+    '3 captured, last 11:35 (graphql), chunk 1/1');
+  const healthy = P.formatPanelSummary({ capturedCount: 9, lastCaptureAtMs: at, lastCaptureSource: 'dom', chunkLabel: '2/3' });
+  assert.doesNotMatch(healthy, /\$[A-Z]{2,}/, 'summary never carries query/ticker text');
+  assert.equal(P.formatPanelClock(at), '11:35');
+  assert.equal(P.formatPanelClock(new Date(2026, 0, 2, 3, 4).getTime()), '03:04', 'clock pads hours and minutes');
+  assert.equal(P.formatPanelClock(null), '-');
+  assert.equal(P.formatPanelClock(0), '-');
+});
+
+test('AH-2355: summary names the warning headline (and red conditions) instead', () => {
+  const at = new Date(2026, 11, 19, 11, 35).getTime();
+  const base = { capturedCount: 102, lastCaptureAtMs: at, lastCaptureSource: 'dom', chunkLabel: '2/2' };
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, {
+    warnings: [P.graphqlHealthWarning(2, 'parsing')], graphqlStage: 'parsing'
+  })), 'GraphQL parsing dead');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, {
+    warnings: [P.graphqlHealthWarning(3, 'interception')], graphqlStage: 'interception'
+  })), 'GraphQL interception dead');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, {
+    warnings: [P.graphqlHealthWarning(2, 'delivery')], graphqlStage: 'delivery'
+  })), 'GraphQL delivery dead');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, {
+    warnings: [P.rateLimitWarningText({ rateLimitedCount: 2, backedOffUntilISO: '' })]
+  })), 'GraphQL rate-limited');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, {
+    warnings: ['Rotation stuck on chunk 3/3, 2 refreshes on the same chunk'], graphqlStage: 'parsing'
+  })), 'Rotation stuck', 'stage never relabels a non-GraphQL warning');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, { paused: true, warnings: ['Rotation stuck on chunk 3/3, 2 refreshes on the same chunk'] })),
+    'Paused', 'red condition names itself ahead of any warning');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, { stopped: true })), 'Auto-refresh stopped');
+  assert.equal(P.formatPanelSummary(Object.assign({}, base, { collectorStatus: 'unreachable' })), 'Collector unreachable');
+  assert.equal(P.panelWarningHeadline(''), '');
+  assert.equal(P.panelWarningHeadline(P.captureHealthWarning(2)), 'No captures');
+  assert.equal(P.panelWarningHeadline(P.deadScrollWarning(2)), 'Backfill scroll dead');
+  assert.equal(P.panelWarningHeadline(P.backfillHealthWarning(2)), 'Backfill found nothing');
+  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.23)'), 'Update available');
+});
+
+test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted, no query clutter by default', () => {
+  // Minimized bar: dot and summary live on the panel, outside the
+  // collapsible body, so health shows without expanding.
+  assert.match(src, /\.xfc-statusdot\{/);
+  assert.match(src, /panel\.appendChild\(summaryEl\)/);
+  assert.ok(src.indexOf("summaryEl.className = 'xfc-summary'") < src.indexOf('panel.appendChild(body)'),
+    'summary is created on the panel before the collapsible body');
+  assert.match(src, /derivePanelStatus\(\{/);
+  assert.match(src, /formatPanelSummary\(\{/);
+  // Expanded order: warning banner creation precedes health rows,
+  // which precede the controls; demoted rows live in detailsWrap.
+  assert.ok(src.indexOf("warningsEl.className = 'xfc-warnings'") < src.indexOf("'Last capture', 'last'"),
+    'warning banner is built before the health row');
+  assert.ok(src.indexOf("'Last capture', 'last'") < src.indexOf('addRow(pair, detailsWrap)'),
+    'health rows are built before the demoted details rows');
+  assert.match(src, /\[\['Last capture', 'last'\], \['Captured', 'captured'\], \['Sent', 'sent'\]\]/, 'health row kept');
+  assert.match(src, /\[\['Chunk', 'chunk'\], \['Backfill', 'backfill'\], \['Next refresh', 'nextRefresh'\]\]/, 'cycle row kept');
+  const defBlock = src.slice(src.indexOf("[['Last capture', 'last']"), src.indexOf('var detailsWrap'));
+  assert.doesNotMatch(defBlock, /'query'|'serverQuery'|'queriesSource'/, 'default expanded view carries no query text (AH-2355)');
+  assert.match(src, /r\.chunk\.title = matchState\.chunkLabel/, 'cycle row title carries no query text');
+  assert.doesNotMatch(src, /r\.chunk\.title = matchState\.queryLabel/);
+  // Details toggle persists across reloads and drives wrap+notes.
+  assert.match(src, /detailsOpen: gmGet\('detailsOpen', false\)/, 'toggle state restored on load');
+  assert.match(src, /gmSet\('detailsOpen', open\)/, 'toggle state persisted on switch');
+  assert.match(src, /detailsWrap\.style\.display = open \? 'block' : 'none'/);
+  assert.match(src, /makeEl\('button', 'Details'\)/);
+  // Download JSON and Settings stay visible (util row on the body,
+  // never inside the details wrap); export counters untouched.
+  assert.match(src, /body\.appendChild\(util\)/);
+  assert.doesNotMatch(src, /detailsWrap\.appendChild\(util\)/);
+  assert.match(src, /timerDiagnostics: \{ lastTickAtISO:/, 'Download JSON keeps timer counters');
+  assert.match(src, /graphqlDiagnostics: \{ responses: state\.graphqlStats\.responses/, 'Download JSON keeps GraphQL counters');
+  assert.match(src, /backfillDiagnostics: \{ zeroStreak:/, 'Download JSON keeps backfill counters');
 });

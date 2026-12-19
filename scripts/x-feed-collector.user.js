@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.22
+// @version      0.3.23
 // @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side. v0.3.19 (AH-2332 iteration 3): live v0.3.18 evidence (Varuna diagnostics 23:03 GMT: hook installed, 3-9 GraphQL requests/load, 0 parsed, search template never stored) proved the search first page never reaches the fetch hook at all — X's Nov 2026 x-web SSR delivers /search as an embedded Relay Result.Ok payload in the HTML, and the GM_addElement page hook can additionally lose the race against X's bundle capturing the native fetch. The direct unsafeWindow patch now installs FIRST (synchronous at document-start, before any page bundle can capture fetch), the page-realm hook is its fallback, the SSR payload is extracted from inline scripts and fed through the same parser (and its embedded SearchByRawQuery operation record seeds the cursor-dig template), the parser falls back to a bounded whole-payload instructions search when the data root moves, and GraphQL health staging now counts search-timeline responses separately from other GraphQL ops so interception vs parsing is diagnosed from operationsSeen/searchResponses counters in Download JSON and server-visible visit diagnostics.
 // v0.3.20 (AH-2332 iteration 4): live v0.3.19 evidence (search responses arrive, timelineFound set, still 0 tweets parsed on every load) proved the entry holder path — not the documented Relay fields — is where live entries differ from the fixtures, so extraction now falls back to a bounded field-signature search for the tweet object itself (any holder key or wrapper depth, quoted/retweet/module subtrees excluded) plus a whole-payload tweet-object net when instructions yield zero, normalize reads flat restId/full_text/user shapes too, and the first search response's key skeleton (describeSearchShape: data/instruction/entry/content/result/tweet keys) rides server-visible visit diagnostics and Download JSON so the next shape move self-diagnoses without a screenshot.
 // v0.3.21 (AH-2332 iteration 5): Zonito's 18 Dec 23:44 GMT console log on v0.3.20 proved the live failure was never a parser shape — api.x.com/graphql/.../SearchByRawQuery returned HTTP 429 (X rate limit) three times in one paste while the dig restart loop fired six times against it with the boundary unchanged, so the parser correctly yielded 0 tweets from 429 error payloads. The hook now carries HTTP status and the GraphQL errors field into diagnostics (visit diagnostics + Download JSON), the panel names rate-limiting as its own stage ahead of parsing, and reactions back off instead of hammering: the dig stops on 429 (scroll and cursor), in-visit restarts are capped, cursor pages are paced, rotation defers behind an exponential backoff gate, and the X "Something went wrong. Try reloading." error state is detected and recovered (Retry click, then reload) on the same backoff ladder instead of scrolling a dead timeline. The v0.3.20 structural tweet net and the AH-2328 dig code are otherwise unchanged; no new response shape is guessed.
 // v0.3.22 (AH-2328 iteration 6): dig-loop residuals after v0.3.21 — the 429 backoff ladder now persists its consecutive count across rotation reloads (per-load counting collapsed the ladder to the 15s rung per incident; reset only on a successful search-timeline response, never on DOM capture, which works through 429s), and cursor-dig failure retries are paced like successful pages instead of firing back-to-back. Hook/parser and dig mechanics otherwise unchanged.
+// v0.3.23 (AH-2355): panel declutter — the minimized bar now carries a status dot (green fresh / amber warning-or-stale / red paused-stopped-unreachable) plus a one-line summary naming the warning when one is active, the warning banner renders first in the expanded card, and version, both full query texts, query source and the rotation rows plus notes move behind one persisted Details toggle (health and cycle rows carry no query text). Panel-only; capture, dig, rotation, hook and parser logic unchanged, and the Download JSON export keeps every counter.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -35,7 +36,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.22';
+  var SCRIPT_VERSION = '0.3.23';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -2518,6 +2519,101 @@
     return out;
   }
 
+  // ---- Panel health glance (AH-2355, v0.3.23) ----
+  // The minimized bar answers one question without expanding: is
+  // capture working right now, and if not, why. These pure helpers
+  // derive the status dot and the one-line summary from panel state
+  // so the derivation is testable without a browser. Dot semantics:
+  // green = last capture fresh and no warning active; amber = a
+  // warning is active or the last capture is stale (or never
+  // happened); red = the collector is paused, auto-refresh stopped,
+  // or the collector is unreachable. Red outranks amber. Freshness
+  // uses one maximum hidden interval (15 min): a capture older than
+  // a full rotation cycle with no warning is already worth amber.
+  var PANEL_STALE_MS = 15 * 60 * 1000;
+
+  function panelCaptureIsFresh(nowMs, lastCaptureAtMs, staleMs) {
+    var now = Number(nowMs);
+    var last = Number(lastCaptureAtMs);
+    if (!(now > 0) || !(last > 0)) return false;
+    var limit = (typeof staleMs === 'number' && staleMs >= 0) ? staleMs : PANEL_STALE_MS;
+    return (now - last) <= limit;
+  }
+
+  function derivePanelStatus(input) {
+    var o = input || {};
+    if (o.paused || o.stopped || o.collectorStatus === 'unreachable' || o.collectorStatus === 'paused') return 'red';
+    if (o.hasWarning) return 'amber';
+    if (!panelCaptureIsFresh(o.nowMs, o.lastCaptureAtMs, o.staleMs)) return 'amber';
+    return 'green';
+  }
+
+  // Short headline for a full warning line, used in the minimized
+  // summary while a warning is active. GraphQL stage checks apply
+  // only to GraphQL-shaped warnings (the delivered-nothing lead or
+  // an HTTP 429 line), so a stall warning can never be mislabeled
+  // by a stale graphqlStage from state.
+  function panelWarningHeadline(warning, graphqlStage) {
+    var w = String(warning || '');
+    if (!w.trim()) return '';
+    var isGqlWarn = w.indexOf('GraphQL capture delivered nothing') !== -1 || w.indexOf('HTTP 429') !== -1;
+    if (isGqlWarn) {
+      if (w.indexOf('HTTP 429') !== -1 || graphqlStage === 'rate-limited' || w.indexOf('rate-limited (X returned') !== -1) return 'GraphQL rate-limited';
+      if (graphqlStage === 'parsing' || w.indexOf('parsing dead') !== -1) return 'GraphQL parsing dead';
+      if (graphqlStage === 'interception' || w.indexOf('interception dead') !== -1) return 'GraphQL interception dead';
+      if (graphqlStage === 'delivery' || w.indexOf('delivery dead') !== -1) return 'GraphQL delivery dead';
+    }
+    if (w.indexOf('Rotation stuck') !== -1) return 'Rotation stuck';
+    if (w.indexOf('Tab unmatched') !== -1 || w.indexOf(' is now ') !== -1) return 'Tab unmatched';
+    if (w.indexOf('No captures in ') !== -1) return 'No captures';
+    if (w.indexOf('Backfill scroll never engaged') !== -1) return 'Backfill scroll dead';
+    if (w.indexOf('Backfill found no new') !== -1) return 'Backfill found nothing';
+    if (w.indexOf('Auto-refresh stalled') !== -1) return 'Auto-refresh stalled';
+    if (w.indexOf('Update available') !== -1) return 'Update available';
+    var head = w.split(' — ')[0].trim();
+    return head.length > 48 ? head.slice(0, 47).trim() + '…' : head;
+  }
+
+  // "11:35" local clock time for the summary line, "-" when unset.
+  function formatPanelClock(ms) {
+    var n = Number(ms);
+    if (!(n > 0)) return '-';
+    try {
+      var d = new Date(n);
+      var hh = String(d.getHours());
+      if (hh.length < 2) hh = '0' + hh;
+      var mm = String(d.getMinutes());
+      if (mm.length < 2) mm = '0' + mm;
+      return hh + ':' + mm;
+    } catch (e) { return '-'; }
+  }
+
+  // One-line minimized summary. A red condition names itself first
+  // (paused / stopped / unreachable), then an active warning names
+  // itself by headline; otherwise the healthy line carries the
+  // captured count, last capture time+source and chunk position —
+  // never any query text.
+  function formatPanelSummary(input) {
+    var o = input || {};
+    if (o.paused) return 'Paused';
+    if (o.stopped) return 'Auto-refresh stopped';
+    if (o.collectorStatus === 'unreachable') return 'Collector unreachable';
+    var warnings = Array.isArray(o.warnings) ? o.warnings : (o.warning ? [o.warning] : []);
+    for (var i = 0; i < warnings.length; i++) {
+      if (typeof warnings[i] === 'string' && warnings[i].trim()) {
+        return panelWarningHeadline(warnings[i], o.graphqlStage);
+      }
+    }
+    var n = Math.floor(Number(o.capturedCount)) || 0;
+    if (n < 0) n = 0;
+    var clock = formatPanelClock(o.lastCaptureAtMs);
+    var src = String(o.lastCaptureSource || '').trim();
+    var lastPart = clock === '-' ? 'last -' : ('last ' + clock + (src ? ' (' + src + ')' : ''));
+    var chunk = String(o.chunkLabel || '').trim();
+    var chunkPart = (chunk && chunk !== '-') ? ', chunk ' + chunk : '';
+    return n + ' captured, ' + lastPart + chunkPart;
+  }
+
   // ---- Scroll-backfill after rotation (AH-2289, v0.3.7) ----
   // Rotation visits each chunk once per cycle (about 15 min), but a
   // fresh timeline page shows only the newest ~20 tweets: anything
@@ -3218,7 +3314,8 @@
     paused: gmGet('paused', false),
     collapsed: gmGet('collapsed', false),
     autoRefresh: gmGet('autoRefresh', true),
-    refreshIntervalMin: normalizeRefreshIntervalMin(gmGet('refreshIntervalMin', DEFAULT_REFRESH_INTERVAL_MIN))
+    refreshIntervalMin: normalizeRefreshIntervalMin(gmGet('refreshIntervalMin', DEFAULT_REFRESH_INTERVAL_MIN)),
+    detailsOpen: gmGet('detailsOpen', false)
   };
 
   var state = {
@@ -5760,13 +5857,24 @@
 
   function createPanel() {
     if (panelEls || !document.body) return;
-    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}#xfc-panel .xfc-row span:first-child{flex:0 0 auto;color:#8b98a5}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5;overflow-wrap:anywhere}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}#xfc-panel select{background:#0f1419;color:#e7e9ea;border:1px solid #38444d;border-radius:9999px;padding:3px 6px;font:inherit;font-size:12px}#xfc-panel .xfc-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#xfc-panel .xfc-actions button{margin:0}#xfc-panel button.xfc-link{background:none;border:none;color:#8b98a5;font-size:12px;padding:2px 4px;margin:0;text-decoration:underline;cursor:pointer}#xfc-panel .xfc-util{display:flex;gap:12px;align-items:center;margin-top:6px}#xfc-panel .xfc-settings{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:2px}#xfc-panel .xfc-details{display:none}#xfc-panel .xfc-warnings{display:none;background:#3b2f0b;color:#ffd479;border:1px solid #8a6d1a;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}#xfc-panel .xfc-warnings div{padding:2px 0}#xfc-panel .xfc-journal{white-space:pre-line}'); } catch (e) { /* styling is best effort */ }
+    try { GM_addStyle('#xfc-panel{position:fixed;right:12px;bottom:12px;z-index:999999;background:#15202b;color:#e7e9ea;border:1px solid #38444d;border-radius:10px;padding:10px 12px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.4)}#xfc-panel h3{margin:0 0 6px;font-size:13px}#xfc-panel .xfc-row{display:flex;justify-content:space-between;gap:10px;padding:1px 0}#xfc-panel .xfc-row span:first-child{flex:0 0 auto;color:#8b98a5}#xfc-panel .xfc-row span:last-child{font-weight:700;text-align:right;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:12px}#xfc-panel input{width:100%;box-sizing:border-box;margin:6px 0;padding:4px 6px;border-radius:6px;border:1px solid #38444d;background:#0f1419;color:#e7e9ea}#xfc-panel button{margin:4px 4px 0 0;padding:4px 8px;border-radius:9999px;border:1px solid #38444d;background:#1d9bf0;color:#fff;cursor:pointer}#xfc-panel button.xfc-ghost{background:transparent;color:#e7e9ea}#xfc-panel .xfc-note{margin-top:6px;font-size:11px;color:#8b98a5;overflow-wrap:anywhere}#xfc-panel button.xfc-on{background:#e7e9ea;color:#15202b}#xfc-panel select{background:#0f1419;color:#e7e9ea;border:1px solid #38444d;border-radius:9999px;padding:3px 6px;font:inherit;font-size:12px}#xfc-panel .xfc-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}#xfc-panel .xfc-actions button{margin:0}#xfc-panel button.xfc-link{background:none;border:none;color:#8b98a5;font-size:12px;padding:2px 4px;margin:0;text-decoration:underline;cursor:pointer}#xfc-panel .xfc-util{display:flex;gap:12px;align-items:center;margin-top:6px}#xfc-panel .xfc-settings{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:2px}#xfc-panel .xfc-details{display:none}#xfc-panel .xfc-warnings{display:none;background:#3b2f0b;color:#ffd479;border:1px solid #8a6d1a;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}#xfc-panel .xfc-warnings div{padding:2px 0}#xfc-panel .xfc-journal{white-space:pre-line}#xfc-panel .xfc-statusdot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;background:#8b98a5}#xfc-panel .xfc-summary{font-size:12px;color:#e7e9ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#xfc-panel .xfc-detailsbox{display:none;margin-top:6px;border-top:1px solid #38444d;padding-top:6px}'); } catch (e) { /* styling is best effort */ }
     var panel = makeEl('div');
     panel.id = 'xfc-panel';
     var head = makeEl('div');
     head.style.display = 'flex';
     head.style.justifyContent = 'space-between';
+    head.style.alignItems = 'center';
+    head.style.gap = '8px';
+    // Status dot + one-line summary (AH-2355): always visible, even
+    // minimized, so health is judgeable without expanding. Both live
+    // on the panel itself, never inside the collapsible body.
+    var statusDot = makeEl('span');
+    statusDot.className = 'xfc-statusdot';
+    statusDot.title = 'amber';
     var title = makeEl('h3', 'X Feed Collector');
+    title.style.margin = '0';
+    title.style.flex = '1 1 auto';
+    title.style.minWidth = '0';
     var collapseBtn = makeEl('button', settings.collapsed ? '+' : '-');
     collapseBtn.className = 'xfc-ghost';
     collapseBtn.addEventListener('click', function () {
@@ -5775,32 +5883,48 @@
       body.style.display = settings.collapsed ? 'none' : 'block';
       collapseBtn.textContent = settings.collapsed ? '+' : '-';
     });
+    head.appendChild(statusDot);
     head.appendChild(title);
     head.appendChild(collapseBtn);
     panel.appendChild(head);
+    var summaryEl = makeEl('div', '-');
+    summaryEl.className = 'xfc-summary';
+    summaryEl.style.marginTop = '2px';
+    panel.appendChild(summaryEl);
 
     var body = makeEl('div');
     var rows = {};
-    [['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Chunk', 'chunk'], ['Watched', 'watched'], ['Captured', 'captured'], ['Sent', 'sent'], ['Queued', 'queued'], ['Last capture', 'last'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Next refresh', 'nextRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation'], ['Backfill', 'backfill']].forEach(function (pair) {
+    function addRow(pair, parent) {
       var row = makeEl('div');
       row.className = 'xfc-row';
       row.appendChild(makeEl('span', pair[0]));
       var val = makeEl('span', '-');
       row.appendChild(val);
       rows[pair[1]] = val;
-      body.appendChild(row);
-    });
-
-    // Warning box (AH-2288): stall, capture-health, unmatched and
-    // update warnings in plain words. Hidden when nothing is wrong.
+      parent.appendChild(row);
+    }
+    // Expanded order (AH-2355): warning banner first (AH-2288 box,
+    // hidden when nothing is wrong), then the health row, then the
+    // cycle row. Health and cycle rows carry no query text. Every
+    // other row is demoted behind the persisted Details toggle
+    // (detailsWrap, appended after the controls below); nothing is
+    // deleted, only reorganized.
     var warningsEl = makeEl('div');
     warningsEl.className = 'xfc-warnings';
     warningsEl.style.display = 'none';
     body.appendChild(warningsEl);
+    // Health row: is capture working right now?
+    [['Last capture', 'last'], ['Captured', 'captured'], ['Sent', 'sent']].forEach(function (pair) { addRow(pair, body); });
+    // Cycle row: where are we in the rotation cycle?
+    [['Chunk', 'chunk'], ['Backfill', 'backfill'], ['Next refresh', 'nextRefresh']].forEach(function (pair) { addRow(pair, body); });
+    var detailsWrap = makeEl('div');
+    detailsWrap.className = 'xfc-detailsbox';
+    detailsWrap.style.display = settings.detailsOpen ? 'block' : 'none';
+    [['Version', 'version'], ['Query', 'query'], ['Server query', 'serverQuery'], ['Watched', 'watched'], ['Queued', 'queued'], ['Collector', 'collector'], ['Queries fetched', 'queriesFetched'], ['Query source', 'queriesSource'], ['Generated', 'queriesGenerated'], ['Tickers', 'tickers'], ['Auto-refresh', 'autoRefresh'], ['Last refresh', 'lastRefresh'], ['Visibility', 'visibility'], ['Last rotation', 'lastRotation'], ['Next rotation', 'nextRotation']].forEach(function (pair) { addRow(pair, detailsWrap); });
 
     // Visible controls (AH-2287): Pause, Auto-refresh and one interval
     // dropdown only. URL inputs live in the collapsed Settings section;
-    // Download JSON and the "?" details toggle are small text links.
+    // Download JSON and the Details toggle are small text links.
     var actions = makeEl('div');
     actions.className = 'xfc-actions';
 
@@ -5883,11 +6007,14 @@
     });
     util.appendChild(dlBtn);
 
-    var helpBtn = makeEl('button', '?');
-    helpBtn.className = 'xfc-link';
-    helpBtn.title = 'Read-only and background-refresh details';
-    helpBtn.setAttribute('aria-expanded', 'false');
-    util.appendChild(helpBtn);
+    // Details toggle (AH-2355): one persisted switch for everything
+    // demoted — version, full query texts, rotation rows and notes.
+    // Settings and Download JSON above stay visible but small.
+    var detailsBtn = makeEl('button', 'Details');
+    detailsBtn.className = 'xfc-link';
+    detailsBtn.title = 'Version, queries, rotation history and notes';
+    detailsBtn.setAttribute('aria-expanded', settings.detailsOpen ? 'true' : 'false');
+    util.appendChild(detailsBtn);
     body.appendChild(util);
 
     // Settings (collapsed by default): both URL inputs and their saves.
@@ -5929,32 +6056,36 @@
 
     var refreshLogEl = makeEl('div', state.lastRefreshLog || '-');
     refreshLogEl.className = 'xfc-note';
-    body.appendChild(refreshLogEl);
+    detailsWrap.appendChild(refreshLogEl);
 
     var shortNote = makeEl('div', PANEL_SHORT_NOTE);
     shortNote.className = 'xfc-note';
-    body.appendChild(shortNote);
+    detailsWrap.appendChild(shortNote);
     var detailsEl = makeEl('div', PANEL_DETAILS_TEXT);
     detailsEl.className = 'xfc-note xfc-details';
-    body.appendChild(detailsEl);
+    detailsEl.style.display = settings.detailsOpen ? 'block' : 'none';
+    detailsWrap.appendChild(detailsEl);
     // Rotation journal (AH-2288): last 3 attempts with outcomes,
-    // behind the same "?" details toggle as the AH-2287 note.
+    // behind the same Details toggle (AH-2355) as the demoted rows.
     var journalEl = makeEl('div', '-');
     journalEl.className = 'xfc-note xfc-details xfc-journal';
-    journalEl.style.display = 'none';
-    body.appendChild(journalEl);
-    helpBtn.addEventListener('click', function () {
-      var open = detailsEl.style.display !== 'block';
+    journalEl.style.display = settings.detailsOpen ? 'block' : 'none';
+    detailsWrap.appendChild(journalEl);
+    body.appendChild(detailsWrap);
+    detailsBtn.addEventListener('click', function () {
+      var open = detailsWrap.style.display !== 'block';
+      settings.detailsOpen = open;
+      gmSet('detailsOpen', open);
+      detailsWrap.style.display = open ? 'block' : 'none';
       detailsEl.style.display = open ? 'block' : 'none';
       journalEl.style.display = open ? 'block' : 'none';
-      helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      helpBtn.textContent = open ? '×' : '?';
+      detailsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 
     body.style.display = settings.collapsed ? 'none' : 'block';
     panel.appendChild(body);
     document.body.appendChild(panel);
-    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalSelect: intervalSelect, refreshLogEl: refreshLogEl, settingsWrap: settingsWrap, detailsEl: detailsEl, warningsEl: warningsEl, journalEl: journalEl };
+    panelEls = { rows: rows, pauseBtn: pauseBtn, urlInput: urlInput, queriesInput: queriesInput, body: body, autoBtn: autoBtn, intervalSelect: intervalSelect, refreshLogEl: refreshLogEl, settingsWrap: settingsWrap, detailsEl: detailsEl, warningsEl: warningsEl, journalEl: journalEl, statusDot: statusDot, summaryEl: summaryEl, detailsBtn: detailsBtn, detailsWrap: detailsWrap };
     refreshAutoControls();
   }
 
@@ -5973,6 +6104,61 @@
     if (!panelEls) return;
     var q = currentQuery();
     var r = panelEls.rows;
+    // Warnings first (AH-2355): the banner at the top, the status
+    // dot and the minimized summary all derive from this one list.
+    var warnings = buildPanelWarnings({
+      stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
+      captureWarning: captureHealthWarning(state.zeroCaptureStreak),
+      graphqlWarning: graphqlHealthWarning(state.graphqlZeroStreak, state.graphqlStage),
+      rateLimitWarning: rateLimitWarningText({
+        rateLimitedCount: state.rateLimitConsecutive ? state.graphqlStats.rateLimited : 0,
+        backedOffUntilISO: isRateLimitedNow() && state.rateLimitedUntilMs ? new Date(state.rateLimitedUntilMs).toISOString() : ''
+      }),
+      backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
+      deadScrollWarning: deadScrollWarning(state.backfillDeadStreak),
+      unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
+      updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion),
+      timerStallWarning: describeTimerStallWarning({
+        nowMs: Date.now(),
+        lastReloadAtMs: state.lastReloadAt,
+        visible: !isHiddenDoc(),
+        autoRefreshOn: !!settings.autoRefresh,
+        stopped: !!state.stopped
+      })
+    });
+    if (panelEls.warningsEl) {
+      var warnEl = panelEls.warningsEl;
+      while (warnEl.firstChild) warnEl.removeChild(warnEl.firstChild);
+      for (var wi = 0; wi < warnings.length; wi++) warnEl.appendChild(makeEl('div', warnings[wi]));
+      warnEl.style.display = warnings.length ? 'block' : 'none';
+    }
+    var panelStatus = derivePanelStatus({
+      paused: !!settings.paused,
+      stopped: !!state.stopped,
+      collectorStatus: state.collectorStatus,
+      hasWarning: warnings.length > 0,
+      nowMs: Date.now(),
+      lastCaptureAtMs: state.lastCaptureAtMs
+    });
+    if (panelEls.statusDot) {
+      panelEls.statusDot.style.background = panelStatus === 'green' ? '#00ba7c' : (panelStatus === 'red' ? '#f4212e' : '#ffad1f');
+      panelEls.statusDot.title = panelStatus;
+    }
+    if (panelEls.summaryEl) {
+      var summaryText = formatPanelSummary({
+        paused: !!settings.paused,
+        stopped: !!state.stopped,
+        collectorStatus: state.collectorStatus,
+        warnings: warnings,
+        graphqlStage: state.graphqlStage,
+        capturedCount: state.captured.length,
+        lastCaptureAtMs: state.lastCaptureAtMs,
+        lastCaptureSource: state.lastCaptureSource,
+        chunkLabel: describeChunkMatch(q, settings.queries || [], persistedChunkIndex()).chunkLabel
+      });
+      panelEls.summaryEl.textContent = summaryText;
+      panelEls.summaryEl.title = warnings.length ? warnings[0] : summaryText;
+    }
     if (r.version) {
       r.version.textContent = formatVersionLabel(SCRIPT_VERSION);
       r.version.title = describeUpdateWarning(SCRIPT_VERSION, state.latestVersion) || formatVersionLabel(SCRIPT_VERSION);
@@ -6022,7 +6208,7 @@
     // persisted chunk as if this page were on it.
     var matchState = describeChunkMatch(q, settings.queries || [], persistedChunkIndex());
     if (r.serverQuery) { r.serverQuery.textContent = matchState.queryLabel; r.serverQuery.title = matchState.queryLabel; }
-    if (r.chunk) { r.chunk.textContent = matchState.chunkLabel; r.chunk.title = matchState.queryLabel; }
+    if (r.chunk) { r.chunk.textContent = matchState.chunkLabel; r.chunk.title = matchState.chunkLabel; }
     if (r.queriesFetched) {
       r.queriesFetched.textContent = state.queriesFetchedAtMs
         ? fmtTime(state.queriesFetchedAtMs) + (state.queriesStale ? ' · stale' : '')
@@ -6031,34 +6217,8 @@
     if (r.queriesSource) { r.queriesSource.textContent = state.queriesSource || 'local default (not fetched yet)'; r.queriesSource.title = r.queriesSource.textContent; }
     if (r.queriesGenerated) r.queriesGenerated.textContent = state.queriesGeneratedAt ? fmtTime(state.queriesGeneratedAt) : '-';
     if (r.tickers) r.tickers.textContent = state.queriesTickerCount ? String(state.queriesTickerCount) : '-';
-    // Warnings box (AH-2288): plain-words stall / capture-health /
-    // unmatched / update lines, hidden when nothing is wrong.
-    if (panelEls.warningsEl) {
-      var warnings = buildPanelWarnings({
-        stallWarning: describeStallWarning(state.landedState, (settings.queries || []).length, persistedChunkIndex()),
-        captureWarning: captureHealthWarning(state.zeroCaptureStreak),
-        graphqlWarning: graphqlHealthWarning(state.graphqlZeroStreak, state.graphqlStage),
-        rateLimitWarning: rateLimitWarningText({
-          rateLimitedCount: state.rateLimitConsecutive ? state.graphqlStats.rateLimited : 0,
-          backedOffUntilISO: isRateLimitedNow() && state.rateLimitedUntilMs ? new Date(state.rateLimitedUntilMs).toISOString() : ''
-        }),
-        backfillWarning: backfillHealthWarning(state.backfillZeroStreak),
-        deadScrollWarning: deadScrollWarning(state.backfillDeadStreak),
-        unmatchedWarning: describeUnmatchedExplainer(q, settings.queries || [], persistedChunkIndex()).warning,
-        updateWarning: describeUpdateWarning(SCRIPT_VERSION, state.latestVersion),
-        timerStallWarning: describeTimerStallWarning({
-          nowMs: Date.now(),
-          lastReloadAtMs: state.lastReloadAt,
-          visible: !isHiddenDoc(),
-          autoRefreshOn: !!settings.autoRefresh,
-          stopped: !!state.stopped
-        })
-      });
-      var warnEl = panelEls.warningsEl;
-      while (warnEl.firstChild) warnEl.removeChild(warnEl.firstChild);
-      for (var wi = 0; wi < warnings.length; wi++) warnEl.appendChild(makeEl('div', warnings[wi]));
-      warnEl.style.display = warnings.length ? 'block' : 'none';
-    }
+    // (Warnings banner, status dot and summary are rendered at the
+    // top of updatePanel since AH-2355, from the same warnings list.)
     // Rotation journal (AH-2288) behind the details toggle: last 3
     // attempts, from -> to, outcome and time.
     if (panelEls.journalEl) {
