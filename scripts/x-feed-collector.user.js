@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         X Feed Collector
 // @namespace    https://github.com/zonito/tampermonkey
-// @version      0.3.24
+// @version      0.3.25
 // @description  Read-only collector for X search feeds with server-driven watchlist queries (AH-2168): fetches cashtag chunks from Varuna every 15 minutes (fallback: last known queries from storage, else the initial default), captures new tweets from x.com/search with tweet id, author, text, time and counts, dedupes by tweet id, queues for the Varuna ingest sink (AH-2164 default; panel URL still overrides), auto-refreshes and rotates query chunks in the background (hidden-tab tolerant, best-effort), never posts, likes or follows. v0.3.6 (AH-2288): robustness against silent stalls — warns in the panel when rotation lands on the same chunk (or stays unmatched) across 2 refreshes and attempts recovery via unsafeWindow, checks hourly whether a newer script version exists (tiny header fetch, never blocks capture), keeps a 3-entry rotation journal (from/to/outcome/time) in GM storage behind the details toggle, explains unmatched tabs in plain words with the next chunk, and warns when 2 consecutive refreshes capture nothing while queries fetch fine. v0.3.5 (AH-2287): panel cleanup — one-line bottom note with details behind a toggle, URL settings behind a collapsed Settings section, 5/10/15 min buttons replaced by one interval dropdown, Download JSON demoted to a text link, Version and Next rotation rows added, long values wrap instead of truncating. v0.3.4 (AH-2277): rotation navigation made observable and self-healing — each rotation attempt is persisted to GM storage before navigating and shown in the panel, navigation goes through unsafeWindow (with window fallback) plus a same-URL skip and a 60s watchdog that resets stuck navigating/reloadPending flags, and a post-navigation self-check re-navigates to the expected chunk (max 2 retries) when the landed page is on the wrong chunk. v0.3.3 (AH-2274): normalization-tolerant chunk matching (ticker-set comparison: case, OR case and whitespace insensitive, order-free) so X rewriting the address bar to lowercase "or" no longer pins rotation; on an unmatched page the refresh rotates from the persisted chunk instead of plain-reloading, and the panel shows the match state. v0.3.2 (AH-2262): follow X frontend rename SearchTimeline -> SearchByRawQuery plus a generic GraphQL parse net, and a link-centric DOM fallback that no longer needs data-testid tweet markup. v0.3.7 (AH-2289): scroll-backfill after every load — once the initial capture settles, the timeline scrolls down in steps until an already-seen tweet id proves the gap closed or a cap hits (100 new tweets / 30s of active scrolling / the rotation deadline), reusing the GraphQL+DOM capture paths; per-chunk last-visit state (time, newest seen id, seen ids) persists in GM storage, the panel Backfill row shows the outcome, and typing, an open composer, or the reader scrolling always stops the scroll. v0.3.8 (AH-2301): boundary-contiguity gap closing after a missed material $NBIS tweet (2133306255624278083, posted 21:00:20Z during the other chunk's rotation slot, never ingested) — a visit that ends without closing its gap no longer lets the next visit seal the hole by stopping at the first already-seen id; each chunk persists a boundary id (deepest contiguously covered tweet) and backfill now scrolls until a captured id reaches that boundary, with scroll progress measured by the deepest id reached (re-walking seen tweets above an open hole counts as progress), caps raised to 250 new / 60s active, and becoming visible again re-runs an unclosed backfill with unthrottled timers. v0.3.9 (AH-2302): source-side search filters — every search URL appends ' -filter:replies -filter:retweets lang:en' (keeping &f=live) so replies, reposts and non-English posts are filtered at the source instead of after capture; no engagement, verified or date operators, and chunk matching is unchanged (ticker sets only). v0.3.10 (AH-2317): auto-refresh timer-stall instrumentation after the 00:25 -> 07:58 overnight stall on 17 Dec — every 15s tick persists its time, long tick gaps / gate skips / stopped trips / catch-ups are kept in a persisted diagnostics ring (exported in Download JSON, so evidence survives reloads), the panel warns when no timer refresh has run for over 30 minutes while the tab is visible, and becoming visible (or loading) with an overdue refresh fires on the next tick instead of waiting a full interval; backfill no-scroll behaviour is unchanged. v0.3.11 (AH-2324): gap-closed verdict hardening after the 17 Dec evening holes (server capture gaps 515-590s on both chunks while the panel claimed gap closed, 0 new, no scrolling) — DOM capture now emits only each cell's primary (timestamp) status link, so quote-card links to ancient tweets can no longer fake a boundary hit; a batch closes the gap only when one connected timeline segment straddles the persisted boundary (legacy state: overlaps the snapshot and sets the boundary to the segment bottom), the visibility re-run keeps the frozen snapshot instead of re-freezing this load's captures, a server regroup purges per-chunk state for ticker sets that no longer exist, a dead scroll path (gap closed without scrolling and without a boundary anchor, or scrolling that never moves the timeline) warns in the panel, GraphQL delivery is counted per load (responses, parsed tweets, source mix in Download JSON) with a DOM-only warning, and interception now injects a page-realm hook at document-start with the unsafeWindow patch as fallback. v0.3.12 (AH-2328): live rotation still left ~520s holes on both chunks after v0.3.11 (new chunk-1 hole 21:22:27-21:31:07 on 17 Dec, tab alive and rotating) — DOM scans handed the gap verdict ONE aggregated batch of every rendered cell, so a stray deep cell (quote/pinned) inside a fresh viewport made that batch straddle the persisted boundary and sealed the inter-visit window sitting below the fold, and fixed 1.2s dig steps outran X pagination/rendering so 3 no-progress steps ended the dig before the next page even mounted. DOM cells now ingest as single-cell verdict batches (a stray cell alone can never straddle anything), dig steps wait for the render to settle (deepest-id or fresh-count advance, up to 4s) before scrolling again, and the page-realm GraphQL hook retries on load when document-start ran before documentElement existed. v0.3.13 (AH-2328 follow-up): v0.3.12 still missed whole windows live on several visits (22:04-22:19Z top-only bursts, 436s/465s holes) — the 4s settle timeout was still shorter than X pagination latency on those visits, so 3 settled no-advance steps ended digs `no-more`, and the 250-new cap was consumed deep-walking flood backlog toward an ancient boundary before older holes were reached. Settle timeout raised to 8s, caps raised to 500 new / 120s active, the dig falls back from a container scroller that stops advancing the timeline to window scrolling, a detached scroller is re-found, and a dig that ends no-more/capped with over 30s left in the visit window restarts once in place (same snapshot/coverage chain) instead of leaving the hole for the next cycle. v0.3.14 (AH-2328 follow-up 2): digs still read top-only on several live visits — single-surface steps only moved whichever surface was chosen, and the first overflow ancestor could be a decoy container, so a window-scrolled timeline never paginated under container steps (and vice versa). The scroller pick now takes the largest-overflow ancestor, every dig step scrolls BOTH the container and the window (either surface moving counts, both restored at dig end), and window-only steps that stop advancing adopt a container scroller found mid-dig. v0.3.15 (AH-2332): GraphQL interception restored after the 18 Dec 2026 console proof that x.com CSP blocks the inline page-realm <script> (hook never installed, stage (a) interception dead, DOM-only capture since v0.3.9) — the page hook now injects via GM_addElement (Tampermonkey's CSP-exempt insert for script tags), with a nonce-carrying inline script and then the direct unsafeWindow fetch/XHR patch as fallbacks; the panel GraphQL warning now names the dead stage (interception, parsing, or delivery) and per-load hook/request/response counters ride along in Download JSON. v0.3.16 (AH-2332): Relay-shape GraphQL parsing restored after live evidence that responses arrive but parsed 0 tweets — X moved search timeline entries/payload fields to the Relay shape (entry_id, content.__typename, cursor_type, core.user_results.result.core, details.full_text/created_at_ms/entities, counts.*, views, url_entities, mention_entities, quoted_tweet_results, legacy.retweeted_status_results, TimelineAddToModule module_items), so the parser now reads both shapes, dumps full_text/counts/entities/time/author from details/counts/core, and handles new cursor fields (content/content.content) and module_items, and walks each entry structurally (bounded tweet_results search, nearest-author fallback) so wrapper-depth moves do not zero capture again. v0.3.17 (AH-2328 iteration 4): live gaps kept forming under v0.3.16 (132 server gaps, all over 300s; 5 over 480s started after the v0.3.16 install on 18 Dec) — the dig was abandoned mid-window at the rotation deadline (aborted-rotation / one restart only) and the next visit re-walked from the top, so whole inter-visit slices stayed uncaptured. A snapshot dig now dwells past the rotation deadline up to a hard cap (20 min from the visit dig start): the reload gate defers rotation while an unclosed dig runs, unclosed digs restart in place repeatedly until the hard deadline (no scroll restore between restarts, saved positions kept), and the hard deadline anchors at the first dig start so restarts cannot extend it forever. v0.3.18 (AH-2328 iteration 5): two consecutive ~558s holes on the MU-first chunk after the v0.3.17 install pointed at hidden-tab starvation, not dig tuning — the scroll dig needs throttled timers (~1 wake/minute hidden) and a painted virtualized timeline, neither of which a hidden tab provides, so visits captured the first page only and left whole inter-visit windows uncaptured. The dig now paginates by cursor first: X's own search request is captured as a template and replayed with the bottom cursor (fetch-driven, no scrolling/rendering/timers), falling back to the scroll dig when replay stops short; every batch also carries bounded visit diagnostics (visibility at dig start, mid-dig flips, widest tick gap, timer-diag tail, cursor/scroll dig shape) that Varuna serves on the status endpoint so the next hole attributes itself server-side. v0.3.19 (AH-2332 iteration 3): live v0.3.18 evidence (Varuna diagnostics 23:03 GMT: hook installed, 3-9 GraphQL requests/load, 0 parsed, search template never stored) proved the search first page never reaches the fetch hook at all — X's Nov 2026 x-web SSR delivers /search as an embedded Relay Result.Ok payload in the HTML, and the GM_addElement page hook can additionally lose the race against X's bundle capturing the native fetch. The direct unsafeWindow patch now installs FIRST (synchronous at document-start, before any page bundle can capture fetch), the page-realm hook is its fallback, the SSR payload is extracted from inline scripts and fed through the same parser (and its embedded SearchByRawQuery operation record seeds the cursor-dig template), the parser falls back to a bounded whole-payload instructions search when the data root moves, and GraphQL health staging now counts search-timeline responses separately from other GraphQL ops so interception vs parsing is diagnosed from operationsSeen/searchResponses counters in Download JSON and server-visible visit diagnostics.
 // v0.3.20 (AH-2332 iteration 4): live v0.3.19 evidence (search responses arrive, timelineFound set, still 0 tweets parsed on every load) proved the entry holder path — not the documented Relay fields — is where live entries differ from the fixtures, so extraction now falls back to a bounded field-signature search for the tweet object itself (any holder key or wrapper depth, quoted/retweet/module subtrees excluded) plus a whole-payload tweet-object net when instructions yield zero, normalize reads flat restId/full_text/user shapes too, and the first search response's key skeleton (describeSearchShape: data/instruction/entry/content/result/tweet keys) rides server-visible visit diagnostics and Download JSON so the next shape move self-diagnoses without a screenshot.
 // v0.3.21 (AH-2332 iteration 5): Zonito's 18 Dec 23:44 GMT console log on v0.3.20 proved the live failure was never a parser shape — api.x.com/graphql/.../SearchByRawQuery returned HTTP 429 (X rate limit) three times in one paste while the dig restart loop fired six times against it with the boundary unchanged, so the parser correctly yielded 0 tweets from 429 error payloads. The hook now carries HTTP status and the GraphQL errors field into diagnostics (visit diagnostics + Download JSON), the panel names rate-limiting as its own stage ahead of parsing, and reactions back off instead of hammering: the dig stops on 429 (scroll and cursor), in-visit restarts are capped, cursor pages are paced, rotation defers behind an exponential backoff gate, and the X "Something went wrong. Try reloading." error state is detected and recovered (Retry click, then reload) on the same backoff ladder instead of scrolling a dead timeline. The v0.3.20 structural tweet net and the AH-2328 dig code are otherwise unchanged; no new response shape is guessed.
 // v0.3.22 (AH-2328 iteration 6): dig-loop residuals after v0.3.21 — the 429 backoff ladder now persists its consecutive count across rotation reloads (per-load counting collapsed the ladder to the 15s rung per incident; reset only on a successful search-timeline response, never on DOM capture, which works through 429s), and cursor-dig failure retries are paced like successful pages instead of firing back-to-back. Hook/parser and dig mechanics otherwise unchanged.
 // v0.3.23 (AH-2355): panel declutter — the minimized bar now carries a status dot (green fresh / amber warning-or-stale / red paused-stopped-unreachable) plus a one-line summary naming the warning when one is active, the warning banner renders first in the expanded card, and version, both full query texts, query source and the rotation rows plus notes move behind one persisted Details toggle (health and cycle rows carry no query text). Panel-only; capture, dig, rotation, hook and parser logic unchanged, and the Download JSON export keeps every counter.
 // v0.3.24 (AH-2603): capture-health self-test — pure hole detection over already-captured tweets (per chunk, ≥5 min windows) with 429/pagination/idle cause classification, a synthetic-pattern self-test, and a captureHealth report in Download JSON. Reporting only; capture, dig, rotation, hook and parser logic unchanged.
+// v0.3.25 (AH-2692): deduplication and replay safety — every captured record carries a stable recordId (x:tweet:<id>, independent of query, source and capture time), ingestion is idempotent via ingestBatchIdempotent (replaying a captured chunk or re-delivering the same records inserts zero duplicates, in any order), the seen-id set persists across reloads (bounded), and a per-session dedupe report (seen, inserted, duplicate, rejected with reason) rides Download JSON and the collector payload as data only. No panel/UI change; capture and backfill behaviour otherwise unchanged.
 // @author       Zonito
 // @match        https://x.com/search*
 // @match        https://twitter.com/search*
@@ -37,7 +38,7 @@
   // responses and manage dedupe/queue state. Everything here is testable
   // in plain node with synthetic fixtures only.
 
-  var SCRIPT_VERSION = '0.3.24';
+  var SCRIPT_VERSION = '0.3.25';
   // Raw script URL for the hourly stale-version check (AH-2288). The
   // check fetches only the header bytes (Range request, first 4 KB
   // parsed) and never blocks or delays capture.
@@ -286,6 +287,202 @@
     return { symbols: symbols, hashtags: hashtags, urls: urls, mentions: mentions };
   }
 
+  // ---- Stable record identity + idempotent ingestion (AH-2692) ----
+  // Every captured record carries a stable identity derived only from
+  // its tweet id: the same tweet seen via GraphQL or DOM, under a
+  // different chunk query, or at a different capture time always maps
+  // to the same recordId, so replays and re-deliveries collapse to
+  // zero new inserts. Identity never reads query, source, text,
+  // author, counts or capturedAt, and never carries credential or
+  // cookie values.
+  var RECORD_ID_PREFIX = 'x:tweet:';
+  var DEDUPE_SEEN_MAX = 5000;
+
+  function recordIdForId(id) {
+    var s = (id === null || id === undefined) ? '' : String(id).trim();
+    return /^\d+$/.test(s) ? RECORD_ID_PREFIX + s : null;
+  }
+
+  function idFromRecordId(recordId) {
+    var s = String(recordId || '');
+    if (s.indexOf(RECORD_ID_PREFIX) !== 0) return null;
+    var id = s.slice(RECORD_ID_PREFIX.length);
+    return /^\d+$/.test(id) ? id : null;
+  }
+
+  function rawIdOfRecord(tweet) {
+    if (!tweet || typeof tweet !== 'object') return null;
+    var raw = tweet.id;
+    if (raw === null || raw === undefined || raw === '') raw = tweet.tweet_id;
+    if (raw === null || raw === undefined || raw === '') raw = tweet.tweetId;
+    if (raw === null || raw === undefined || raw === '') {
+      var fromRecord = idFromRecordId(tweet.recordId);
+      if (fromRecord) return fromRecord;
+    }
+    return (raw === null || raw === undefined) ? null : raw;
+  }
+
+  function recordIdForTweet(tweet) {
+    if (!tweet || typeof tweet !== 'object') return null;
+    var fromField = idFromRecordId(tweet.recordId);
+    if (fromField) return RECORD_ID_PREFIX + fromField;
+    return recordIdForId(rawIdOfRecord(tweet));
+  }
+
+  // Rejection reason for a record that can never be ingested, or null
+  // when the record is ingestible. Reasons are stable strings so the
+  // dedupe report can count them without inspecting record content.
+  function rejectedReasonForRecord(tweet) {
+    if (!tweet || typeof tweet !== 'object' || Array.isArray(tweet)) return 'not-a-record';
+    var raw = rawIdOfRecord(tweet);
+    if (raw === null || raw === undefined || String(raw).trim() === '') return 'missing-id';
+    if (!/^\d+$/.test(String(raw).trim())) return 'invalid-id';
+    return null;
+  }
+
+  // Return a copy of the record stamped with its stable recordId
+  // (the original is left untouched). Unidentifiable records are
+  // returned unchanged so the caller can reject them with a reason.
+  function withStableRecordId(tweet) {
+    var rid = recordIdForTweet(tweet);
+    if (!rid || !tweet || typeof tweet !== 'object') return tweet;
+    var out = {};
+    for (var k in tweet) {
+      if (Object.prototype.hasOwnProperty.call(tweet, k)) out[k] = tweet[k];
+    }
+    out.id = idFromRecordId(rid);
+    out.recordId = rid;
+    return out;
+  }
+
+  function emptyDedupeSession() {
+    return { seen: 0, inserted: 0, duplicate: 0, rejected: 0, rejectedByReason: {} };
+  }
+
+  function buildDedupeReport(session) {
+    var s = session || {};
+    var reasons = {};
+    var src = (s.rejectedByReason && typeof s.rejectedByReason === 'object') ? s.rejectedByReason : {};
+    for (var k in src) {
+      if (Object.prototype.hasOwnProperty.call(src, k)) reasons[k] = Math.floor(Number(src[k])) || 0;
+    }
+    var seen = Math.floor(Number(s.seen)) || 0;
+    var inserted = Math.floor(Number(s.inserted)) || 0;
+    var duplicate = Math.floor(Number(s.duplicate)) || 0;
+    var rejected = Math.floor(Number(s.rejected)) || 0;
+    if (seen <= 0) seen = inserted + duplicate + rejected;
+    return {
+      seen: seen, inserted: inserted, duplicate: duplicate,
+      rejected: rejected, rejectedByReason: reasons
+    };
+  }
+
+  function formatDedupeReport(report) {
+    var r = buildDedupeReport(report);
+    var line = 'dedupe: seen=' + r.seen + ' inserted=' + r.inserted +
+      ' duplicate=' + r.duplicate + ' rejected=' + r.rejected;
+    var keys = Object.keys(r.rejectedByReason).sort();
+    if (keys.length) {
+      var parts = [];
+      for (var i = 0; i < keys.length; i++) parts.push(keys[i] + '=' + r.rejectedByReason[keys[i]]);
+      line += ' (' + parts.join(', ') + ')';
+    }
+    return line;
+  }
+
+  // Idempotent batch ingestion. `seen` is a Set of raw tweet ids
+  // (the same contract as dedupeNew); inserted ids are added to it.
+  // Records are classified exactly once regardless of input order:
+  // the inserted id set and the report counts are identical for any
+  // permutation of the same records, a replay of the whole batch
+  // inserts zero, and invalid records are rejected with a reason
+  // instead of being silently dropped or inserted.
+  function ingestBatchIdempotent(tweets, seen) {
+    var set = (seen && typeof seen.has === 'function' && typeof seen.add === 'function')
+      ? seen : new Set();
+    var inserted = [];
+    var duplicates = [];
+    var rejected = [];
+    var rejectedByReason = {};
+    var list = Array.isArray(tweets) ? tweets : (tweets ? [tweets] : []);
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      var reason = rejectedReasonForRecord(t);
+      if (reason) {
+        rejected.push({ id: null, recordId: null, reason: reason });
+        rejectedByReason[reason] = (rejectedByReason[reason] || 0) + 1;
+        continue;
+      }
+      var stamped = withStableRecordId(t);
+      var id = stamped.id;
+      if (set.has(id) || set.has(stamped.recordId)) {
+        duplicates.push(stamped);
+        continue;
+      }
+      set.add(id);
+      inserted.push(stamped);
+    }
+    return {
+      inserted: inserted,
+      duplicates: duplicates,
+      rejected: rejected,
+      report: buildDedupeReport({
+        seen: list.length, inserted: inserted.length,
+        duplicate: duplicates.length, rejected: rejected.length,
+        rejectedByReason: rejectedByReason
+      })
+    };
+  }
+
+  // Fold one batch result into a per-session accumulator and return
+  // the cumulative session report.
+  function recordDedupeOutcome(session, result) {
+    var s = (session && typeof session === 'object') ? session : emptyDedupeSession();
+    var r = (result && result.report) ? result.report : buildDedupeReport(result);
+    s.seen = (Math.floor(Number(s.seen)) || 0) + r.seen;
+    s.inserted = (Math.floor(Number(s.inserted)) || 0) + r.inserted;
+    s.duplicate = (Math.floor(Number(s.duplicate)) || 0) + r.duplicate;
+    s.rejected = (Math.floor(Number(s.rejected)) || 0) + r.rejected;
+    if (!s.rejectedByReason || typeof s.rejectedByReason !== 'object') s.rejectedByReason = {};
+    for (var k in r.rejectedByReason) {
+      if (Object.prototype.hasOwnProperty.call(r.rejectedByReason, k)) {
+        s.rejectedByReason[k] = (s.rejectedByReason[k] || 0) + r.rejectedByReason[k];
+      }
+    }
+    return buildDedupeReport(s);
+  }
+
+  // Read-only audit over records already captured (recent capture
+  // state): counts what a replay would do without mutating any
+  // caller state. duplicate=0 proves the audited list holds each
+  // stable identity exactly once.
+  function auditRecordsForDuplicates(records) {
+    var local = new Set();
+    var result = ingestBatchIdempotent(Array.isArray(records) ? records : [], local);
+    var duplicateIds = [];
+    for (var i = 0; i < result.duplicates.length && duplicateIds.length < 20; i++) {
+      duplicateIds.push(result.duplicates[i].recordId || result.duplicates[i].id);
+    }
+    var report = result.report;
+    report.duplicateIds = duplicateIds;
+    report.unique = result.inserted.length;
+    return report;
+  }
+
+  // Bounded, de-duplicated persisted seen-id list (raw tweet ids).
+  function sanitizeDedupeSeenIds(list) {
+    var out = [];
+    var kept = {};
+    var raw = Array.isArray(list) ? list : [];
+    for (var i = 0; i < raw.length; i++) {
+      var id = raw[i] === null || raw[i] === undefined ? '' : String(raw[i]).trim();
+      if (!/^\d+$/.test(id) || kept[id]) continue;
+      kept[id] = true;
+      out.push(id);
+    }
+    return out.slice(-DEDUPE_SEEN_MAX);
+  }
+
   // Normalize a tweet object into the collector payload shape. Reads
   // both the Relay shape (details/counts/core/url_entities, live since
   // Nov 2026) and the legacy shape (legacy.*) so older responses keep
@@ -390,6 +587,7 @@
     var ents = entityLists(tweet, legacy);
     return {
       id: String(id),
+      recordId: recordIdForId(String(id)),
       url: handle ? 'https://x.com/' + handle + '/status/' + String(id) : null,
       authorHandle: handle,
       authorName: authorName,
@@ -686,7 +884,7 @@
     var id = tweetIdFromEntry(entry);
     if (!id) return null;
     return {
-      id: id, url: null, authorHandle: null, authorName: null, authorId: null,
+      id: id, recordId: recordIdForId(id), url: null, authorHandle: null, authorName: null, authorId: null,
       text: null, createdAt: null, createdAtISO: null, lang: null,
       likes: null, replies: null, reposts: null, quotes: null, views: null,
       symbols: [], hashtags: [], urls: [], mentions: [],
@@ -1158,6 +1356,7 @@
     while ((sm = symRe.exec(text)) !== null) symbols.push(sm[0].toUpperCase());
     return {
       id: ref.id,
+      recordId: recordIdForId(ref.id),
       url: ref.handle ? 'https://x.com/' + ref.handle + '/status/' + ref.id : null,
       authorHandle: ref.handle || null,
       authorName: authorName,
@@ -1238,7 +1437,10 @@
       // and serves it on the status endpoint, so a capture hole can be
       // attributed (hidden-tab starvation vs dig failure) without the
       // owner exporting Download JSON.
-      diagnostics: (meta && meta.diagnostics) || null
+      diagnostics: (meta && meta.diagnostics) || null,
+      // AH-2692: per-session dedupe report as data only (counts and
+      // rejection reasons; never record content or credentials).
+      dedupeReport: (meta && meta.dedupeReport) ? buildDedupeReport(meta.dedupeReport) : null
     };
   }
 
@@ -3673,6 +3875,10 @@
     backfillDeadStreak: 0,
     graphqlZeroStreak: 0,
     capturedThisLoadIds: new Set(),
+    // Per-capture-session dedupe report accumulator (AH-2692): data
+    // only, surfaced in Download JSON, the collector payload and the
+    // console log — never in the panel.
+    dedupeSession: emptyDedupeSession(),
     capturedBySource: { graphql: 0, dom: 0 },
     graphqlStage: '',
     graphqlStats: { responses: 0, tweets: 0, empty: 0, parseFailures: 0, lastAtMs: null, requests: 0, hookInstalled: false, hookMethod: null, lastUrl: '', searchResponses: 0, operationsSeen: {}, lastDataKeys: [], ssrPayloads: 0, lastSearchUrl: '', lastGraphqlHeaders: null, searchEntries: 0, searchShape: null, rateLimited: 0, lastHttpStatus: null, lastGraphqlErrors: [], rateLimitedAtMs: null },
@@ -3815,6 +4021,18 @@
       for (var qi = 0; qi < state.queue.length; qi++) state.seen.add(state.queue[qi].id);
     }
   } catch (e) { state.queue = []; }
+
+  // Restore persisted dedupe seen ids (AH-2692) so replaying an
+  // already-sent chunk after a reload still inserts zero duplicates.
+  // Bounded by DEDUPE_SEEN_MAX; chunk snapshots seed the same set.
+  try {
+    var savedDedupeSeen = sanitizeDedupeSeenIds(gmGet('dedupeSeenIds', []));
+    for (var di = 0; di < savedDedupeSeen.length; di++) state.seen.add(savedDedupeSeen[di]);
+  } catch (e) { /* fresh seen set stands */ }
+
+  function persistDedupeSeen() {
+    try { gmSet('dedupeSeenIds', sanitizeDedupeSeenIds(Array.from(state.seen))); } catch (e) { /* best-effort */ }
+  }
 
   // Restore auto-refresh clocks so they survive reloads: a hidden reload
   // every interval must not reset the 6-hour hidden clock, and the panel
@@ -4302,7 +4520,17 @@
         bf.deepestScrollId = batchOldest;
       }
     }
-    var fresh = dedupeNew(tweets, state.seen);
+    // Idempotent ingestion (AH-2692): replaying this batch or
+    // re-delivering its records inserts zero duplicates, in any
+    // order; invalid records are counted as rejected with a reason.
+    var dedupeResult = ingestBatchIdempotent(tweets, state.seen);
+    var sessionReport = recordDedupeOutcome(state.dedupeSession, dedupeResult);
+    persistDedupeSeen();
+    if (dedupeResult.duplicates.length || dedupeResult.rejected.length) {
+      log(formatDedupeReport(sessionReport), '| batch duplicates:', dedupeResult.duplicates.length,
+        'rejected:', dedupeResult.rejected.length);
+    }
+    var fresh = dedupeResult.inserted;
     if (!fresh.length) return 0;
     if (bf.running) bf.newCount += fresh.length;
     if (!bf.running && bf.phase === 'initial') bf.initialFreshCount = (bf.initialFreshCount || 0) + fresh.length;
@@ -4858,7 +5086,7 @@
   }
 
   function sendBatch(batch) {
-    var payload = buildCollectorPayload(batch, { query: currentQuery(), diagnostics: currentVisitDiagnostics() });
+    var payload = buildCollectorPayload(batch, { query: currentQuery(), diagnostics: currentVisitDiagnostics(), dedupeReport: buildDedupeReport(state.dedupeSession) });
     var url = settings.collectorUrl || DEFAULT_COLLECTOR_URL;
     return new Promise(function (resolve) {
       var done = function (ok, status) { resolve({ ok: !!ok, status: status || 0 }); };
@@ -6307,7 +6535,7 @@
     var dlBtn = makeEl('button', 'Download JSON');
     dlBtn.className = 'xfc-link';
     dlBtn.addEventListener('click', function () {
-      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus || null, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitedAtISO: state.graphqlStats.rateLimitedAtMs ? new Date(state.graphqlStats.rateLimitedAtMs).toISOString() : null, rateLimitConsecutive: state.rateLimitConsecutive || 0, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored }, captureHealth: buildCaptureHealthReport({ tweets: state.captured, chunkVisitState: state.chunkVisitState, diagnostics: { rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitConsecutive: state.rateLimitConsecutive || 0, graphqlStage: state.graphqlStage || '', backfillOutcome: (state.backfill && state.backfill.lastOutcome) || (state.backfill && state.backfill.outcome) || '', stepsDone: state.backfill ? state.backfill.stepsDone || 0 : 0, scrollMovedSteps: state.backfill ? state.backfill.scrollMovedSteps || 0 : 0 } }) };
+      var data = { source: 'x-feed-collector', version: SCRIPT_VERSION, query: currentQuery(), exportedAtISO: new Date().toISOString(), tweets: state.captured, timerDiagnostics: { lastTickAtISO: state.lastTickAtMs ? new Date(state.lastTickAtMs).toISOString() : null, lastReloadAtISO: state.lastReloadAt ? new Date(state.lastReloadAt).toISOString() : null, nextReloadAtISO: state.nextReloadAt ? new Date(state.nextReloadAt).toISOString() : null, stopped: !!state.stopped, hidden: isHiddenDoc(), log: state.timerDiagLog }, graphqlDiagnostics: { responses: state.graphqlStats.responses, tweetsParsed: state.graphqlStats.tweets, emptyResponses: state.graphqlStats.empty, parseFailures: state.graphqlStats.parseFailures, lastGraphqlAtISO: state.graphqlStats.lastAtMs ? new Date(state.graphqlStats.lastAtMs).toISOString() : null, requestsSeen: state.graphqlStats.requests, hookInstalled: !!state.graphqlStats.hookInstalled, hookMethod: state.graphqlStats.hookMethod || null, lastGraphqlUrl: state.graphqlStats.lastUrl || null, failureStage: state.graphqlStage || null, rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus || null, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitedAtISO: state.graphqlStats.rateLimitedAtMs ? new Date(state.graphqlStats.rateLimitedAtMs).toISOString() : null, rateLimitConsecutive: state.rateLimitConsecutive || 0, searchResponses: state.graphqlStats.searchResponses, operationsSeen: state.graphqlStats.operationsSeen, lastDataKeys: state.graphqlStats.lastDataKeys, searchEntries: state.graphqlStats.searchEntries, searchShape: state.graphqlStats.searchShape, ssrPayloads: state.graphqlStats.ssrPayloads, lastSearchUrl: state.graphqlStats.lastSearchUrl || null, capturedBySource: { graphql: state.capturedBySource.graphql, dom: state.capturedBySource.dom }, graphqlZeroStreak: state.graphqlZeroStreak }, backfillDiagnostics: { zeroStreak: state.backfillZeroStreak, deadStreak: state.backfillDeadStreak, chunk: state.backfill.chunkKey || null, boundaryId: state.backfill.boundaryId || null, snapshotSize: state.backfill.snapshotSize || 0, stepsDone: state.backfill.stepsDone || 0, scrollMovedSteps: state.backfill.scrollMovedSteps || 0, initialFreshCount: state.backfill.initialFreshCount || 0, closeAnchored: !!state.backfill.closeAnchored }, dedupeReport: buildDedupeReport(state.dedupeSession), dedupeAudit: auditRecordsForDuplicates(state.captured), captureHealth: buildCaptureHealthReport({ tweets: state.captured, chunkVisitState: state.chunkVisitState, diagnostics: { rateLimited: state.graphqlStats.rateLimited, lastHttpStatus: state.graphqlStats.lastHttpStatus, lastGraphqlErrors: state.graphqlStats.lastGraphqlErrors, rateLimitConsecutive: state.rateLimitConsecutive || 0, graphqlStage: state.graphqlStage || '', backfillOutcome: (state.backfill && state.backfill.lastOutcome) || (state.backfill && state.backfill.outcome) || '', stepsDone: state.backfill ? state.backfill.stepsDone || 0 : 0, scrollMovedSteps: state.backfill ? state.backfill.scrollMovedSteps || 0 : 0 } }) };
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

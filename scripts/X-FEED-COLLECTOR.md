@@ -188,6 +188,21 @@ explicitly not in this script.
   visible (or loading) with an overdue refresh fires on the next
   tick. A frozen/discarded hidden tab still cannot tick — the
   tick-gap entry plus the catch-up on thaw are the visible trail.
+- Deduplication and replay safety (v0.3.25, AH-2692): every captured
+  record carries a stable `recordId` (`x:tweet:<tweet id>`, derived
+  only from the tweet id, so GraphQL and DOM deliveries of the same
+  tweet under different queries share one identity). Ingestion is
+  idempotent (`ingestBatchIdempotent`): replaying a captured chunk
+  or re-delivering the same records inserts zero duplicates in any
+  order, invalid records are rejected with a reason (`not-a-record`,
+  `missing-id`, `invalid-id`) instead of being silently dropped, and
+  the seen-id set persists across reloads (bounded to 5000). A
+  per-capture-session dedupe report (`seen`, `inserted`,
+  `duplicate`, `rejected` with `rejectedByReason`) rides Download
+  JSON (`dedupeReport`, plus the read-only `dedupeAudit` over the
+  session's captured records) and the collector payload as data
+  only — no panel or UI change, and capture/backfill behaviour is
+  otherwise unchanged. No credential or cookie values are printed.
 - Capture-health self-test (v0.3.24, AH-2603): reporting only. Pure
   helpers scan already-captured tweets per chunk for windows of at
   least 5 minutes with no capture, report each hole window

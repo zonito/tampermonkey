@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary, CAPTURE_HOLE_THRESHOLD_MS, CAPTURE_HOLE_CAUSES, classifyHoleCause, detectChunkHoles, buildCaptureHealthReport, formatCaptureHealthReport, runCaptureHealthSelfTest };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, RECORD_ID_PREFIX, DEDUPE_SEEN_MAX, recordIdForId, idFromRecordId, recordIdForTweet, rejectedReasonForRecord, withStableRecordId, emptyDedupeSession, buildDedupeReport, formatDedupeReport, ingestBatchIdempotent, recordDedupeOutcome, auditRecordsForDuplicates, sanitizeDedupeSeenIds, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary, CAPTURE_HOLE_THRESHOLD_MS, CAPTURE_HOLE_CAUSES, classifyHoleCause, detectChunkHoles, buildCaptureHealthReport, formatCaptureHealthReport, runCaptureHealthSelfTest };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.24, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.24/);
+test('header: search pages only, v0.3.25, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.25/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.24(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.23(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.22(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.21(\s|$)/);
@@ -392,6 +393,103 @@ test('queue: enqueue dedupes, ack removes only sent ids', () => {
   assert.equal(queue.length, 0);
 });
 
+test('AH-2692: stable recordId is independent of query, source and capture time', () => {
+  const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
+  const t = parsed.tweets.find((x) => x.id === '1000000000000000001');
+  assert.equal(t.recordId, 'x:tweet:1000000000000000001');
+  assert.equal(P.RECORD_ID_PREFIX, 'x:tweet:');
+  assert.equal(P.recordIdForId('1000000000000000001'), 'x:tweet:1000000000000000001');
+  assert.equal(P.idFromRecordId('x:tweet:1000000000000000001'), '1000000000000000001');
+  // Same tweet re-delivered via another source/query/time keeps identity.
+  const redelivered = { id: '1000000000000000001', query: '$MU', source: 'dom', capturedAtISO: '2030-01-01T00:00:00.000Z', text: 'different text' };
+  assert.equal(P.recordIdForTweet(redelivered), t.recordId);
+  assert.equal(P.recordIdForTweet({ tweet_id: '1000000000000000002' }), 'x:tweet:1000000000000000002');
+  assert.equal(P.withStableRecordId(redelivered).recordId, t.recordId);
+  assert.equal(redelivered.recordId, undefined, 'withStableRecordId does not mutate the original');
+});
+
+test('AH-2692: seeded duplicate record inserts exactly once', () => {
+  const seen = new Set();
+  const rec = { id: '1000000000000000101', text: 'seeded duplicate' };
+  const first = P.ingestBatchIdempotent([rec, rec, Object.assign({}, rec)], seen);
+  assert.equal(first.inserted.length, 1);
+  assert.equal(first.inserted[0].recordId, 'x:tweet:1000000000000000101');
+  assert.deepEqual(first.report, { seen: 3, inserted: 1, duplicate: 2, rejected: 0, rejectedByReason: {} });
+  const again = P.ingestBatchIdempotent([rec], seen);
+  assert.equal(again.inserted.length, 0, 're-delivery of the same record inserts zero');
+  assert.equal(again.report.duplicate, 1);
+  assert.equal(seen.size, 1);
+});
+
+test('AH-2692: full-chunk replay inserts exactly once', () => {
+  const seen = new Set();
+  const session = P.emptyDedupeSession();
+  const chunk = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS').tweets;
+  assert.equal(chunk.length, 4, 'fixture chunk carries one in-chunk duplicate id');
+  const first = P.ingestBatchIdempotent(chunk, seen);
+  P.recordDedupeOutcome(session, first);
+  assert.equal(first.inserted.length, 3);
+  const replay = P.ingestBatchIdempotent(P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS').tweets, seen);
+  const report = P.recordDedupeOutcome(session, replay);
+  assert.equal(replay.inserted.length, 0, 'replaying the whole captured chunk inserts zero duplicates');
+  assert.equal(replay.report.duplicate, 4);
+  assert.deepEqual(report, { seen: 8, inserted: 3, duplicate: 5, rejected: 0, rejectedByReason: {} });
+  assert.equal(P.formatDedupeReport(report), 'dedupe: seen=8 inserted=3 duplicate=5 rejected=0');
+  // Queue-level re-delivery is likewise a no-op.
+  let queue = [];
+  queue = P.enqueueTweets(queue, first.inserted);
+  queue = P.enqueueTweets(queue, first.inserted);
+  assert.equal(queue.length, 3);
+});
+
+test('AH-2692: out-of-order fixtures insert exactly once with identical reports', () => {
+  const chunk = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS').tweets;
+  const forwardSeen = new Set();
+  const forward = P.ingestBatchIdempotent(chunk, forwardSeen);
+  const shuffled = [chunk[3], chunk[1], chunk[0], chunk[2], chunk[1], chunk[3]];
+  const shuffledSeen = new Set();
+  const shuffledResult = P.ingestBatchIdempotent(shuffled, shuffledSeen);
+  assert.deepEqual(shuffledResult.inserted.map((t) => t.id).sort(), forward.inserted.map((t) => t.id).sort());
+  assert.deepEqual(
+    { seen: shuffledResult.report.seen, inserted: shuffledResult.report.inserted, duplicate: shuffledResult.report.duplicate, rejected: shuffledResult.report.rejected },
+    { seen: 6, inserted: 3, duplicate: 3, rejected: 0 }
+  );
+  // Interleaved re-delivery in a different order still adds nothing.
+  const late = P.ingestBatchIdempotent([chunk[2], chunk[0]], shuffledSeen);
+  assert.equal(late.inserted.length, 0);
+  assert.equal(late.report.duplicate, 2);
+});
+
+test('AH-2692: rejected records carry reasons and are never inserted', () => {
+  const seen = new Set();
+  const result = P.ingestBatchIdempotent([null, {}, { id: '' }, { id: 'not-numeric' }, { id: '1000000000000000201' }], seen);
+  assert.equal(result.inserted.length, 1);
+  assert.equal(result.rejected.length, 4);
+  assert.deepEqual(result.report.rejectedByReason, { 'not-a-record': 1, 'missing-id': 2, 'invalid-id': 1 });
+  assert.deepEqual(result.rejected.map((r) => r.reason), ['not-a-record', 'missing-id', 'missing-id', 'invalid-id']);
+  assert.equal(P.rejectedReasonForRecord({ id: '1000000000000000201' }), null);
+  assert.equal(P.rejectedReasonForRecord(null), 'not-a-record');
+  assert.equal(seen.has('1000000000000000201'), true);
+  assert.equal(P.formatDedupeReport(result.report), 'dedupe: seen=5 inserted=1 duplicate=0 rejected=4 (invalid-id=1, missing-id=2, not-a-record=1)');
+  assert.doesNotMatch(JSON.stringify(result.report), /cookie|token|password/i, 'report carries counts only, no credential values');
+});
+
+test('AH-2692: read-only audit names duplicates or proves none, persisted seen sanitizes', () => {
+  const chunk = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS').tweets;
+  const unique = P.dedupeNew(chunk, new Set());
+  const clean = P.auditRecordsForDuplicates(unique);
+  assert.equal(clean.duplicate, 0, 'unique recent capture state proves no duplicates');
+  assert.equal(clean.unique, 3);
+  const dirty = P.auditRecordsForDuplicates(unique.concat([unique[0], unique[0]]));
+  assert.equal(dirty.duplicate, 2);
+  assert.deepEqual(dirty.duplicateIds, ['x:tweet:1000000000000000001', 'x:tweet:1000000000000000001']);
+  assert.deepEqual(P.sanitizeDedupeSeenIds(['1000000000000000001', '1000000000000000001', 'bad', '1000000000000000002']), ['1000000000000000001', '1000000000000000002']);
+  assert.ok(P.DEDUPE_SEEN_MAX >= 1000);
+  const payload = P.buildCollectorPayload(unique, { query: '$CBRS OR $NBIS', dedupeReport: dirty });
+  assert.equal(payload.dedupeReport.duplicate, 2);
+  assert.doesNotMatch(JSON.stringify(payload.dedupeReport), /cookie|token/i);
+});
+
 test('retry delay grows then caps at 120s', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 10].map((f) => P.retryDelayMs(f)), [5000, 15000, 30000, 60000, 120000, 120000, 120000]);
 });
@@ -400,7 +498,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.24');
+  assert.equal(payload.version, '0.3.25');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1097,11 +1195,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.24');
+  assert.equal(P.SCRIPT_VERSION, '0.3.25');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.24', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.24');
+  assert.equal(P.formatVersionLabel(), 'v0.3.25', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.25');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1197,7 +1295,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.24');
+  assert.equal(P.parseScriptVersion(src), '0.3.25');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -3265,7 +3363,7 @@ test('AH-2355: summary names the warning headline (and red conditions) instead',
   assert.equal(P.panelWarningHeadline(P.captureHealthWarning(2)), 'No captures');
   assert.equal(P.panelWarningHeadline(P.deadScrollWarning(2)), 'Backfill scroll dead');
   assert.equal(P.panelWarningHeadline(P.backfillHealthWarning(2)), 'Backfill found nothing');
-  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.24)'), 'Update available');
+  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.25)'), 'Update available');
 });
 
 test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted, no query clutter by default', () => {
