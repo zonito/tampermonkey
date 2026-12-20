@@ -8,3 +8,6 @@ Positions*.html
 # Local scratch
 .DS_Store
 node_modules/
+
+# Screenshot/test-shot scratch (regenerable)
+*-shots/
