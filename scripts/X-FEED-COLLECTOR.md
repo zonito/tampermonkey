@@ -188,6 +188,20 @@ explicitly not in this script.
   visible (or loading) with an overdue refresh fires on the next
   tick. A frozen/discarded hidden tab still cannot tick — the
   tick-gap entry plus the catch-up on thaw are the visible trail.
+- Capture-health self-test (v0.3.24, AH-2603): reporting only. Pure
+  helpers scan already-captured tweets per chunk for windows of at
+  least 5 minutes with no capture, report each hole window
+  (start, end, duration, surrounding tweet ids), and classify its
+  likely cause — `429` (X rate-limited the search request),
+  `pagination` (dig ran but pagination stalled or capped), or
+  `idle` (no failure evidence; quiet feed or idle/hidden tab).
+  `429` outranks `pagination`, which outranks `idle`. A synthetic
+  self-test (`runCaptureHealthSelfTest`) proves continuous capture
+  stays clean, sub-threshold gaps stay clean, and the known
+  9-minute window is found exactly; Download JSON carries the same
+  report as `captureHealth` over the session's captured tweets and
+  per-chunk visit state. No capture, dig, rotation, hook or queue
+  behaviour changes — the detector only reads what was captured.
 
 ## What it never does
 

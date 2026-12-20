@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary, CAPTURE_HOLE_THRESHOLD_MS, CAPTURE_HOLE_CAUSES, classifyHoleCause, detectChunkHoles, buildCaptureHealthReport, formatCaptureHealthReport, runCaptureHealthSelfTest };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.23, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.23/);
+test('header: search pages only, v0.3.24, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.24/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.23(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.22(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.21(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.20(\s|$)/);
@@ -399,7 +400,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.23');
+  assert.equal(payload.version, '0.3.24');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1096,11 +1097,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.23');
+  assert.equal(P.SCRIPT_VERSION, '0.3.24');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.23', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.23');
+  assert.equal(P.formatVersionLabel(), 'v0.3.24', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.24');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1196,7 +1197,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.23');
+  assert.equal(P.parseScriptVersion(src), '0.3.24');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -3264,7 +3265,7 @@ test('AH-2355: summary names the warning headline (and red conditions) instead',
   assert.equal(P.panelWarningHeadline(P.captureHealthWarning(2)), 'No captures');
   assert.equal(P.panelWarningHeadline(P.deadScrollWarning(2)), 'Backfill scroll dead');
   assert.equal(P.panelWarningHeadline(P.backfillHealthWarning(2)), 'Backfill found nothing');
-  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.23)'), 'Update available');
+  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.24)'), 'Update available');
 });
 
 test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted, no query clutter by default', () => {
@@ -3300,4 +3301,162 @@ test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted
   assert.match(src, /timerDiagnostics: \{ lastTickAtISO:/, 'Download JSON keeps timer counters');
   assert.match(src, /graphqlDiagnostics: \{ responses: state\.graphqlStats\.responses/, 'Download JSON keeps GraphQL counters');
   assert.match(src, /backfillDiagnostics: \{ zeroStreak:/, 'Download JSON keeps backfill counters');
+});
+
+// --- Capture-health self-test (AH-2603): synthetic fixtures only. ---
+
+function holeTweet(offsetSec, query, id, baseMs) {
+  const ms = baseMs + offsetSec * 1000;
+  return { id: String(id), query: query, createdAtISO: new Date(ms).toISOString(), capturedAtISO: new Date(ms).toISOString() };
+}
+
+test('AH-2603: threshold and causes are the reporting contract', () => {
+  assert.equal(P.CAPTURE_HOLE_THRESHOLD_MS, 5 * 60 * 1000);
+  assert.deepEqual(P.CAPTURE_HOLE_CAUSES, ['429', 'pagination', 'idle']);
+});
+
+test('AH-2603: continuous capture has no holes; sub-threshold gaps stay clean', () => {
+  const base = Date.UTC(2026, 11, 17, 21, 0, 0);
+  const continuous = [];
+  for (let i = 0; i < 10; i++) continuous.push(holeTweet(i * 60, '$CBRS OR $NBIS', 9100 + i, base));
+  assert.deepEqual(P.detectChunkHoles(continuous, {}), []);
+  assert.deepEqual(P.detectChunkHoles([], {}), []);
+  assert.deepEqual(P.detectChunkHoles(null, {}), []);
+  const sub = [holeTweet(0, '$CBRS OR $NBIS', 9201, base), holeTweet(240, '$CBRS OR $NBIS', 9202, base), holeTweet(300, '$CBRS OR $NBIS', 9203, base)];
+  assert.deepEqual(P.detectChunkHoles(sub, {}), [], '240s gap stays under the 300s threshold');
+  const atThreshold = [holeTweet(0, '$CBRS OR $NBIS', 9204, base), holeTweet(300, '$CBRS OR $NBIS', 9205, base)];
+  assert.equal(P.detectChunkHoles(atThreshold, {}).length, 1, 'exactly 300s is a hole (inclusive threshold)');
+});
+
+test('AH-2603: known 9-minute hole window is reported exactly', () => {
+  // Historical shape: chunk-1 hole 2026-12-17 21:22:27Z -> 21:31:07Z
+  // (520s, the ~9-minute window) surrounded by dense capture.
+  const base = Date.UTC(2026, 11, 17, 21, 19, 27);
+  const tweets = [
+    holeTweet(0, '$CBRS OR $NBIS', 9301, base),
+    holeTweet(60, '$CBRS OR $NBIS', 9302, base),
+    holeTweet(120, '$CBRS OR $NBIS', 9303, base),
+    holeTweet(180, '$CBRS OR $NBIS', 9304, base), // 21:22:27Z
+    holeTweet(700, '$CBRS OR $NBIS', 9305, base), // 21:31:07Z
+    holeTweet(760, '$CBRS OR $NBIS', 9306, base),
+    holeTweet(820, '$CBRS OR $NBIS', 9307, base)
+  ];
+  const holes = P.detectChunkHoles(tweets, {});
+  assert.equal(holes.length, 1);
+  assert.equal(holes[0].chunkKey, 'CBRS+NBIS');
+  assert.equal(holes[0].startISO, '2026-12-17T21:22:27.000Z');
+  assert.equal(holes[0].endISO, '2026-12-17T21:31:07.000Z');
+  assert.equal(holes[0].durationMs, 520000);
+  assert.equal(holes[0].durationSec, 520);
+  assert.equal(holes[0].beforeId, '9304');
+  assert.equal(holes[0].afterId, '9305');
+  const report = P.buildCaptureHealthReport({ tweets: tweets, nowMs: base });
+  assert.equal(report.holeCount, 1);
+  assert.equal(report.tweetCount, 7);
+  assert.equal(report.chunkCount, 1);
+  assert.equal(report.holes[0].startISO, '2026-12-17T21:22:27.000Z');
+  assert.equal(report.holes[0].endISO, '2026-12-17T21:31:07.000Z');
+  assert.match(P.formatCaptureHealthReport(report), /21:22:27/);
+  assert.match(P.formatCaptureHealthReport(report), /21:31:07/);
+  assert.match(P.formatCaptureHealthReport(report), /520s/);
+});
+
+test('AH-2603: 9-minute (540s) hole, per-chunk split, and multi-hole patterns', () => {
+  const base = Date.UTC(2026, 11, 18, 10, 0, 0);
+  const a = [0, 60, 120, 660, 720].map((s, i) => holeTweet(s, '$CBRS OR $NBIS', 9400 + i, base));
+  const holesA = P.detectChunkHoles(a, {});
+  assert.equal(holesA.length, 1);
+  assert.equal(holesA[0].durationMs, 540000, '540s silence is the 9-minute hole');
+  // Two chunks interleaved in one list stay separate: only chunk B holes.
+  const mixed = a.concat([0, 60, 120, 180, 240, 300].map((s, i) => holeTweet(s, '$MU OR $NVDA', 9500 + i, base)));
+  const mixedHoles = P.detectChunkHoles(mixed, {});
+  assert.equal(mixedHoles.length, 1);
+  assert.equal(mixedHoles[0].chunkKey, 'CBRS+NBIS');
+  // Two holes in one chunk are both reported, oldest first.
+  const two = [0, 60, 600, 660, 1300, 1360].map((s, i) => holeTweet(s, '$CBRS OR $NBIS', 9600 + i, base));
+  const twoHoles = P.detectChunkHoles(two, {});
+  assert.equal(twoHoles.length, 2);
+  assert.ok(twoHoles[0].startMs < twoHoles[1].startMs);
+  // Unsorted input and duplicate times do not create phantom holes.
+  const shuffled = [two[3], two[0], two[5], two[1], two[4], two[2]];
+  assert.equal(P.detectChunkHoles(shuffled, {}).length, 2);
+  // Tweets without a parseable time never window (and never throw).
+  const untimed = [{ id: '9701', query: '$CBRS OR $NBIS' }, holeTweet(0, '$CBRS OR $NBIS', 9702, base), holeTweet(60, '$CBRS OR $NBIS', 9703, base)];
+  assert.deepEqual(P.detectChunkHoles(untimed, {}), []);
+});
+
+test('AH-2603: cause classification — 429 outranks pagination, pagination outranks idle', () => {
+  assert.equal(P.classifyHoleCause({ rateLimited: 1 }).cause, '429');
+  assert.equal(P.classifyHoleCause({ lastHttpStatus: 429 }).cause, '429');
+  assert.equal(P.classifyHoleCause({ backfillOutcome: 'rate-limited' }).cause, '429');
+  assert.equal(P.classifyHoleCause({ graphqlStage: 'rate-limited' }).cause, '429');
+  assert.equal(P.classifyHoleCause({ lastGraphqlErrors: ['Rate limit exceeded'] }).cause, '429');
+  assert.equal(P.classifyHoleCause({ rateLimited: 2, backfillOutcome: 'no-more', stepsDone: 5, scrollMovedSteps: 0 }).cause, '429',
+    '429 outranks pagination evidence from the same window');
+  assert.equal(P.classifyHoleCause({ backfillOutcome: 'no-more' }).cause, 'pagination');
+  assert.equal(P.classifyHoleCause({ backfillOutcome: 'capped-tweets' }).cause, 'pagination');
+  assert.equal(P.classifyHoleCause({ cursorStopReason: 'cursor-stalled' }).cause, 'pagination');
+  assert.equal(P.classifyHoleCause({ cursorStopReason: 'failed', failures: 2 }).cause, 'pagination');
+  assert.equal(P.classifyHoleCause({ stepsDone: 3, scrollMovedSteps: 0 }).cause, 'pagination', 'motionless scrolling is pagination');
+  assert.equal(P.classifyHoleCause({ stepsDone: 3, scrollMovedSteps: 3 }).cause, 'idle', 'moving scroll with no failure evidence stays idle');
+  assert.equal(P.classifyHoleCause({}).cause, 'idle');
+  assert.equal(P.classifyHoleCause(null).cause, 'idle');
+  assert.equal(P.classifyHoleCause({ backfillOutcome: 'gap-closed' }).cause, 'idle');
+  // Per-chunk evidence: the same window classifies by its own chunk.
+  const base = Date.UTC(2026, 11, 18, 12, 0, 0);
+  const tweets = [0, 60, 700, 760].map((s, i) => holeTweet(s, '$CBRS OR $NBIS', 9800 + i, base))
+    .concat([0, 60, 700, 760].map((s, i) => holeTweet(s, '$MU OR $NVDA', 9900 + i, base)));
+  const holes = P.detectChunkHoles(tweets, { evidenceByChunk: { 'CBRS+NBIS': { rateLimited: 1 }, 'MU+NVDA': { backfillOutcome: 'no-more' } } });
+  assert.equal(holes.length, 2);
+  assert.equal(holes.find((h) => h.chunkKey === 'CBRS+NBIS').cause, '429');
+  assert.equal(holes.find((h) => h.chunkKey === 'MU+NVDA').cause, 'pagination');
+});
+
+test('AH-2603: report aggregates chunks, causes, and health; format names every hole', () => {
+  const base = Date.UTC(2026, 11, 18, 14, 0, 0);
+  const tweets = [0, 60, 700, 760].map((s, i) => holeTweet(s, '$CBRS OR $NBIS', 9950 + i, base))
+    .concat([0, 60, 120, 180].map((s, i) => holeTweet(s, '$MU OR $NVDA', 9960 + i, base)));
+  const report = P.buildCaptureHealthReport({
+    tweets: tweets, nowMs: base + 3600000,
+    evidenceByChunk: { 'CBRS+NBIS': { rateLimited: 1 } }
+  });
+  assert.equal(report.thresholdMs, P.CAPTURE_HOLE_THRESHOLD_MS);
+  assert.equal(report.tweetCount, 8);
+  assert.equal(report.chunkCount, 2);
+  assert.equal(report.holeCount, 1);
+  assert.equal(report.actionableHoleCount, 1);
+  assert.equal(report.healthy, false);
+  assert.deepEqual(report.byCause, { '429': 1, pagination: 0, idle: 0 });
+  const cbrs = report.chunks.find((c) => c.chunkKey === 'CBRS+NBIS');
+  assert.equal(cbrs.tweetCount, 4);
+  assert.equal(cbrs.holeCount, 1);
+  assert.equal(cbrs.maxHoleMs, 640000);
+  const text = P.formatCaptureHealthReport(report);
+  assert.match(text, /1 hole\(s\)/);
+  assert.match(text, /cause=429/);
+  const idleReport = P.buildCaptureHealthReport({ tweets: tweets.slice(4), nowMs: base });
+  assert.equal(idleReport.holeCount, 0);
+  assert.equal(idleReport.healthy, true);
+  assert.match(P.formatCaptureHealthReport(idleReport), /capture-health: ok/);
+  const idleHole = P.buildCaptureHealthReport({ tweets: tweets.slice(0, 4), nowMs: base });
+  assert.equal(idleHole.holes[0].cause, 'idle');
+  assert.equal(idleHole.actionableHoleCount, 0);
+  assert.equal(idleHole.healthy, true, 'idle-only holes are reported but not actionable');
+});
+
+test('AH-2603: self-test passes on synthetic patterns; wiring is reporting-only', () => {
+  const self = P.runCaptureHealthSelfTest();
+  assert.equal(self.passed, true, JSON.stringify(self.checks));
+  assert.equal(self.total, 6);
+  assert.equal(self.passedCount, 6);
+  assert.deepEqual(self.checks.map((c) => c.name),
+    ['continuous-no-hole', 'nine-minute-hole-window', 'sub-threshold-gap-clean', 'cause-429', 'cause-pagination', 'cause-idle']);
+  // Reporting-only wiring: the export carries the report; no capture,
+  // dig or rotation path calls the detector to change behaviour.
+  assert.match(src, /captureHealth: buildCaptureHealthReport\(\{/, 'Download JSON carries the capture-health report');
+  assert.match(src, /v0\.3\.24 \(AH-2603\)/, 'version note records the reporting-only change');
+  const browser = src.slice(src.indexOf('// ================= BROWSER SECTION'));
+  const healthCalls = browser.match(/buildCaptureHealthReport\(/g) || [];
+  assert.equal(healthCalls.length, 1, 'detector runs only for the Download JSON report, never on a capture/dig/rotation path');
+  assert.doesNotMatch(browser, /detectChunkHoles\(/, 'browser section never gates capture on hole detection');
 });
