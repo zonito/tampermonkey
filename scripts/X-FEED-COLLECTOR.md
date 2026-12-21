@@ -491,6 +491,21 @@ Behaviour:
     streaks plus per-load GraphQL response/tweet counts and the
     captured-by-source mix (`graphqlDiagnostics`,
     `backfillDiagnostics`).
+  - GraphQL-aware backfill warnings (v0.3.26, AH-2524): a visit
+    where GraphQL capture delivered recently (fresh or parsed
+    tweets this load, last GraphQL response within one ~15 min
+    rotation cycle) and the boundary gap closed (`gap-closed`, or
+    `no-more` end of timeline with nothing new) no longer counts
+    toward either backfill counter — it resets both, clearing any
+    streak persisted by the pre-fix logic. Live evidence 19 Dec
+    2026 20:32 GMT: GraphQL delivering (`last capture (graphql)`),
+    `0 new, end of timeline`, yet amber at 39 visits on both
+    warnings. With GraphQL delivering, finding nothing new and
+    never scrolling is the healthy state (the gap is already
+    closed and the dig finishes without scrolling by design), so
+    the panel reads green with no banner. DOM-only visits and
+    stale-GraphQL visits (last GraphQL response older than one
+    cycle) keep both warnings exactly as before.
   - Backfill health (AH-2288 pattern): a visit that scrolled with a
     snapshot present, found 0 new tweets and never closed the gap
     increments a persisted streak; at 2 the warning box shows

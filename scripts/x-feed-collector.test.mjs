@@ -15,7 +15,7 @@ const end = src.indexOf('// ================= PARSER END =================');
 assert.ok(start >= 0 && end > start, 'parser markers present');
 const parserSrc = src.slice(start, end);
 const mod = { exports: {} };
-new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, RECORD_ID_PREFIX, DEDUPE_SEEN_MAX, recordIdForId, idFromRecordId, recordIdForTweet, rejectedReasonForRecord, withStableRecordId, emptyDedupeSession, buildDedupeReport, formatDedupeReport, ingestBatchIdempotent, recordDedupeOutcome, auditRecordsForDuplicates, sanitizeDedupeSeenIds, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary, CAPTURE_HOLE_THRESHOLD_MS, CAPTURE_HOLE_CAUSES, classifyHoleCause, detectChunkHoles, buildCaptureHealthReport, formatCaptureHealthReport, runCaptureHealthSelfTest };')(mod, mod.exports);
+new Function('module', 'exports', parserSrc + '\nmodule.exports = { SCRIPT_VERSION, SCRIPT_UPDATE_URL, VERSION_CHECK_MS, VERSION_HEADER_BYTES, DEFAULT_COLLECTOR_URL, DEFAULT_QUERIES, DEFAULT_QUERIES_URL, QUERIES_FETCH_MS, parseSearchQueryConfig, queriesEqual, chunkIndexForQuery, tickerSetFromQuery, tickerSetsEqual, nextRotationTarget, describeChunkMatch, describeUnmatchedExplainer, PANEL_SHORT_NOTE, PANEL_DETAILS_TEXT, formatVersionLabel, describeNextRotation, nextChunkIndex, buildSearchUrl, SEARCH_FILTER_SUFFIX, tickerCountOf, NAV_WATCHDOG_MS, MAX_POSTNAV_RETRIES, buildRotationAttempt, formatRotationAttempt, urlsEquivalentForNavigation, shouldResetStuckNav, decidePostNavCheck, ROTATION_JOURNAL_MAX, buildRotationJournalEntry, sanitizeRotationJournal, appendRotationJournal, updateLatestRotationOutcome, formatRotationJournal, evaluateRotationOutcome, describeStallWarning, decideStallRecovery, evaluateCaptureHealth, captureHealthWarning, buildPanelWarnings, parseScriptVersion, compareVersions, isNewerVersion, describeUpdateWarning, MAX_BATCH, RETRY_DELAYS_MS, SEARCH_OPERATION_NAMES, isSearchTimelineRequest, isGraphqlRequest, buildPageHookSource, operationNameFromUrl, extractSsrGraphqlPayloads, findSearchOperationInSsr, buildSsrSearchTemplate, currentQueryFromSearch, parseCreatedAt, normalizeTweet, tweetIdFromEntry, resultFromEntry, extractTweetFromEntry, tweetsFromModuleEntry, parseTimelineJson, describeSearchShape, isTweetLikeObject, findTweetObject, collectTweetObjects, statusRefFromHref, domTextFromContainer, extractDomTweetFromRef, extractDomTweet, RECORD_ID_PREFIX, DEDUPE_SEEN_MAX, recordIdForId, idFromRecordId, recordIdForTweet, rejectedReasonForRecord, withStableRecordId, emptyDedupeSession, buildDedupeReport, formatDedupeReport, ingestBatchIdempotent, recordDedupeOutcome, auditRecordsForDuplicates, sanitizeDedupeSeenIds, dedupeNew, enqueueTweets, ackSent, retryDelayMs, buildCollectorPayload, queryIsWatchedPure, REFRESH_INTERVALS_MIN, DEFAULT_REFRESH_INTERVAL_MIN, VISIBLE_REFRESH_MS, HIDDEN_JITTER_MS, REFRESH_TICK_MS, SKIP_RETRY_MS, SIX_HOURS_MS, normalizeRefreshIntervalMin, resolveRefreshIntervalMs, computeNextReloadAt, isReloadDue, evaluateReloadGate, shouldStopAfterHidden, TIMER_STALL_WARN_MS, TICK_GAP_WARN_MS, TIMER_DIAG_MAX, formatElapsedHuman, isRefreshOverdue, describeTimerStallWarning, describeTickGap, nextReloadAfterVisibility, sanitizeTimerDiagLog, appendTimerDiagLog, BACKFILL_MAX_NEW, BACKFILL_TIME_CAP_MS, BACKFILL_STEP_MS, BACKFILL_START_DELAY_MS, BACKFILL_NO_PROGRESS_MAX, BACKFILL_ACTIVE_GAP_CAP_MS, BACKFILL_ROTATION_BUFFER_MS, BACKFILL_FALLBACK_WINDOW_MS, BACKFILL_RENDER_SETTLE_MS, BACKFILL_SETTLE_POLL_MS, BACKFILL_RESTART_MIN_REMAINING_MS, BACKFILL_MAX_RESTARTS, BACKFILL_HARD_DWELL_MS, renderSettleDecision, shouldRestartBackfill, RATE_LIMIT_BACKOFF_BASE_MS, RATE_LIMIT_BACKOFF_CAP_MS, CURSOR_DIG_PACE_MS, graphqlErrorsOf, isRateLimitResponse, rateLimitBackoffMs, rateLimitSuccessResetsBackoff, cursorPacingDelayMs, isTimelineErrorText, errorRecoveryDecision, rateLimitWarningText, shouldSwitchScroller, CHUNK_SEEN_IDS_MAX, BACKFILL_OUTCOMES, chunkStateKeyForQuery, compareTweetIds, newestTweetId, sanitizeBackfillSummary, sanitizeChunkVisitEntry, sanitizeChunkVisitState, upsertChunkSeenIds, recordChunkBackfill, idsIntersectSnapshot, accrueBackfillActiveMs, decideBackfillStep, backfillDeadlineMs, backfillHardDeadlineMs, effectiveBackfillDeadlineMs, formatBackfillLabel, BACKFILL_GRAPHQL_RECENT_MS, graphqlDeliveredRecently, graphqlBackfillHealthy, backfillHealthWarning, evaluateBackfillHealth, oldestTweetId, idsReachBoundary, boundaryOnGapClosed, primaryStatusRef, tweetIdsOf, batchHasPrevAnchor, batchClosesGap, pruneChunkVisitStateForChunks, deadScrollWarning, evaluateDeadScrollHealth, graphqlFailureStage, evaluateGraphqlHealth, graphqlHealthWarning, CURSOR_DIG_MAX_PAGES, CURSOR_DIG_MAX_FAILURES, buildCursorPageRequest, cursorDigDecision, buildVisitDiagnostics, PANEL_STALE_MS, panelCaptureIsFresh, derivePanelStatus, panelWarningHeadline, formatPanelClock, formatPanelSummary, CAPTURE_HOLE_THRESHOLD_MS, CAPTURE_HOLE_CAUSES, classifyHoleCause, detectChunkHoles, buildCaptureHealthReport, formatCaptureHealthReport, runCaptureHealthSelfTest };')(mod, mod.exports);
 const P = mod.exports;
 
 // --- Synthetic fixtures: invented tweets, never real data. ---
@@ -269,8 +269,9 @@ function relaySearchTimelineJson() {
   };
 }
 
-test('header: search pages only, v0.3.25, GM grants, no secrets', () => {
-  assert.match(src, /@version\s+0\.3\.25/);
+test('header: search pages only, v0.3.26, GM grants, no secrets', () => {
+  assert.match(src, /@version\s+0\.3\.26/);
+  assert.doesNotMatch(src, /@version\s+0\.3\.25(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.24(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.23(\s|$)/);
   assert.doesNotMatch(src, /@version\s+0\.3\.22(\s|$)/);
@@ -498,7 +499,7 @@ test('payload shape: versioned, query-tagged, no credential fields', () => {
   const parsed = P.parseTimelineJson(searchTimelineJson(), '$CBRS OR $NBIS');
   const payload = P.buildCollectorPayload(P.dedupeNew(parsed.tweets, new Set()), { query: '$CBRS OR $NBIS' });
   assert.equal(payload.source, 'x-feed-collector');
-  assert.equal(payload.version, '0.3.25');
+  assert.equal(payload.version, '0.3.26');
   assert.equal(payload.query, '$CBRS OR $NBIS');
   assert.equal(payload.tweets.length, 3);
   assert.ok(!('token' in payload) && !('cookie' in payload) && !('password' in payload));
@@ -1195,11 +1196,11 @@ test('AH-2277 wiring: unsafeWindow navigation, pre-navigate persistence, watchdo
 // --- Panel cleanup (AH-2287, v0.3.5): synthetic fixtures only. ---
 
 test('AH-2287: panel helpers — version label, next rotation target, short note', () => {
-  assert.equal(P.SCRIPT_VERSION, '0.3.25');
+  assert.equal(P.SCRIPT_VERSION, '0.3.26');
   assert.equal(P.formatVersionLabel('0.3.5'), 'v0.3.5');
   assert.equal(P.formatVersionLabel('v0.3.5'), 'v0.3.5', 'already-prefixed version stays single-v');
-  assert.equal(P.formatVersionLabel(), 'v0.3.25', 'missing version falls back to the running script version');
-  assert.equal(P.formatVersionLabel(''), 'v0.3.25');
+  assert.equal(P.formatVersionLabel(), 'v0.3.26', 'missing version falls back to the running script version');
+  assert.equal(P.formatVersionLabel(''), 'v0.3.26');
   const chunks = ['$AAAA OR $BBBB', '$CCCC', '$DDDD OR $EEEE'];
   assert.deepEqual(P.describeNextRotation('$AAAA OR $BBBB', chunks, 2), {
     nextIndex: 1, label: 'chunk 2/3', queryLabel: '$CCCC', fallback: false, fromIndex: 0
@@ -1295,7 +1296,7 @@ test('AH-2288: stale-version parse/compare/warning from header bytes only', () =
   assert.equal(P.VERSION_CHECK_MS, 60 * 60 * 1000);
   assert.ok(P.VERSION_HEADER_BYTES >= 1024 && P.VERSION_HEADER_BYTES <= 8192, 'header fetch stays tiny');
   assert.match(P.parseScriptVersion(src), /^0\./, 'the shipped header itself parses');
-  assert.equal(P.parseScriptVersion(src), '0.3.25');
+  assert.equal(P.parseScriptVersion(src), '0.3.26');
 });
 
 test('AH-2288: rotation journal keeps last 3 with outcomes, formats for panel', () => {
@@ -3363,7 +3364,7 @@ test('AH-2355: summary names the warning headline (and red conditions) instead',
   assert.equal(P.panelWarningHeadline(P.captureHealthWarning(2)), 'No captures');
   assert.equal(P.panelWarningHeadline(P.deadScrollWarning(2)), 'Backfill scroll dead');
   assert.equal(P.panelWarningHeadline(P.backfillHealthWarning(2)), 'Backfill found nothing');
-  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.25)'), 'Update available');
+  assert.equal(P.panelWarningHeadline('Update available: v0.4.0 (running v0.3.26)'), 'Update available');
 });
 
 test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted, no query clutter by default', () => {
@@ -3399,6 +3400,128 @@ test('AH-2355 wiring: dot+summary on the panel, warning first, Details persisted
   assert.match(src, /timerDiagnostics: \{ lastTickAtISO:/, 'Download JSON keeps timer counters');
   assert.match(src, /graphqlDiagnostics: \{ responses: state\.graphqlStats\.responses/, 'Download JSON keeps GraphQL counters');
   assert.match(src, /backfillDiagnostics: \{ zeroStreak:/, 'Download JSON keeps backfill counters');
+});
+
+test('AH-2524: backfill warnings GraphQL-aware — healthy GraphQL green, DOM-only amber, stale GraphQL warns again', () => {
+  const now = 1000000000000;
+  const recent = now - 60000;
+  const stale = now - P.BACKFILL_GRAPHQL_RECENT_MS - 1;
+  const healthyGql = { freshGraphqlThisLoad: 1, graphqlTweetsThisLoad: 20, lastGraphqlAtMs: recent, nowMs: now };
+  const domOnly = { freshGraphqlThisLoad: 0, graphqlTweetsThisLoad: 0, lastGraphqlAtMs: recent, nowMs: now };
+  const staleGql = { freshGraphqlThisLoad: 1, graphqlTweetsThisLoad: 20, lastGraphqlAtMs: stale, nowMs: now };
+  // Predicate: delivered recently means tweets reached the queue or
+  // the parser this load, within one rotation cycle of the finish.
+  assert.equal(P.BACKFILL_GRAPHQL_RECENT_MS, 15 * 60 * 1000, 'one rotation cycle');
+  assert.equal(P.graphqlDeliveredRecently(healthyGql), true);
+  assert.equal(P.graphqlDeliveredRecently({ graphqlTweetsThisLoad: 20, lastGraphqlAtMs: recent, nowMs: now }), true,
+    'parsed GraphQL tweets prove delivery even when DOM won the dedupe race');
+  assert.equal(P.graphqlDeliveredRecently({ freshGraphqlThisLoad: 1, lastGraphqlAtMs: now - P.BACKFILL_GRAPHQL_RECENT_MS, nowMs: now }), true,
+    'exactly one cycle old is still recent');
+  assert.equal(P.graphqlDeliveredRecently({ freshGraphqlThisLoad: 1 }), true, 'delivered this load with no timing pair is recent');
+  assert.equal(P.graphqlDeliveredRecently(domOnly), false, 'DOM-only: a recent response that delivered nothing is not delivery');
+  assert.equal(P.graphqlDeliveredRecently(staleGql), false, 'stale GraphQL: last response older than one cycle');
+  assert.equal(P.graphqlBackfillHealthy(Object.assign({ outcome: 'gap-closed' }, healthyGql)), true);
+  assert.equal(P.graphqlBackfillHealthy(Object.assign({ outcome: 'no-more' }, healthyGql)), true,
+    'end of timeline with nothing new counts as closed under working GraphQL (19 Dec live shape)');
+  assert.equal(P.graphqlBackfillHealthy(Object.assign({ outcome: 'capped-time' }, healthyGql)), false,
+    'capped finishes never count as closed');
+  assert.equal(P.graphqlBackfillHealthy(Object.assign({ outcome: 'gap-closed' }, domOnly)), false);
+  assert.equal(P.graphqlBackfillHealthy(Object.assign({ outcome: 'gap-closed' }, staleGql)), false);
+  // Healthy GraphQL (live evidence: both streaks persisted at 39):
+  // neither counter counts the visit; both reset, banner empty,
+  // dot green, summary carries the healthy capture line.
+  const at = new Date(now - 60000).getTime();
+  const hb = P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: 39, outcome: 'no-more', newCount: 0, hadSnapshot: true
+  }, healthyGql));
+  assert.deepEqual(hb, { zeroStreak: 0, warn: false, warning: '' }, 'healthy GraphQL end-of-timeline resets the backfill counter');
+  const hd = P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: 39, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 9, hadSnapshot: true
+  }, healthyGql));
+  assert.deepEqual(hd, { deadStreak: 0, warn: false, warning: '' },
+    'healthy GraphQL no-scroll shortcut close resets the dead-scroll counter (the AH-2324 pattern under DOM-only)');
+  const hd2 = P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: 39, outcome: 'no-more', stepsDone: 12, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 0, hadSnapshot: true
+  }, healthyGql));
+  assert.equal(hd2.deadStreak, 0, 'healthy GraphQL motionless finish also resets');
+  const healthyWarnings = P.buildPanelWarnings({
+    backfillWarning: P.backfillHealthWarning(hb.zeroStreak),
+    deadScrollWarning: P.deadScrollWarning(hd.deadStreak)
+  });
+  assert.deepEqual(healthyWarnings, [], 'no warning banner under healthy GraphQL');
+  assert.equal(P.derivePanelStatus({
+    nowMs: now, lastCaptureAtMs: recent, hasWarning: healthyWarnings.length > 0
+  }), 'green', 'status dot green for healthy GraphQL with closed gap');
+  assert.equal(P.formatPanelSummary({
+    capturedCount: 1, lastCaptureAtMs: at, lastCaptureSource: 'graphql', chunkLabel: '2/2', warnings: healthyWarnings
+  }), '1 captured, last ' + P.formatPanelClock(at) + ' (graphql), chunk 2/2');
+  // DOM-only with empty backfill: both counters count and warn.
+  let b1 = P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: 0, outcome: 'no-more', newCount: 0, hadSnapshot: true
+  }, domOnly));
+  let b2 = P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: b1.zeroStreak, outcome: 'no-more', newCount: 0, hadSnapshot: true
+  }, domOnly));
+  assert.equal(b2.warn, true);
+  assert.equal(b2.warning, 'Backfill found no new tweets in 2 visits, check X layout change');
+  let d1 = P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: 0, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 9, hadSnapshot: true
+  }, domOnly));
+  let d2 = P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: d1.deadStreak, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 4, hadSnapshot: true
+  }, domOnly));
+  assert.equal(d2.warn, true);
+  assert.equal(d2.warning, 'Backfill scroll never engaged in 2 visits, check X layout change');
+  const domWarnings = P.buildPanelWarnings({
+    backfillWarning: P.backfillHealthWarning(b2.zeroStreak),
+    deadScrollWarning: P.deadScrollWarning(d2.deadStreak)
+  });
+  assert.deepEqual(domWarnings, [
+    'Backfill found no new tweets in 2 visits, check X layout change',
+    'Backfill scroll never engaged in 2 visits, check X layout change'
+  ]);
+  assert.equal(P.derivePanelStatus({
+    nowMs: now, lastCaptureAtMs: recent, hasWarning: domWarnings.length > 0
+  }), 'amber', 'status dot amber for DOM-only empty backfill even when capture is fresh');
+  // Stale GraphQL: delivery this load but last response older than
+  // one cycle — both warnings return and count again.
+  const sb = P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: 1, outcome: 'no-more', newCount: 0, hadSnapshot: true
+  }, staleGql));
+  assert.equal(sb.zeroStreak, 2);
+  assert.equal(sb.warning, 'Backfill found no new tweets in 2 visits, check X layout change', 'stale GraphQL warning returns');
+  const sd = P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: 1, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 9, hadSnapshot: true
+  }, staleGql));
+  assert.equal(sd.deadStreak, 2);
+  assert.equal(sd.warning, 'Backfill scroll never engaged in 2 visits, check X layout change', 'stale GraphQL dead-scroll warning returns');
+  assert.equal(P.derivePanelStatus({
+    nowMs: now, lastCaptureAtMs: recent,
+    hasWarning: P.buildPanelWarnings({
+      backfillWarning: sb.warning, deadScrollWarning: sd.warning
+    }).length > 0
+  }), 'amber');
+  // Paused visits still prove nothing, even with healthy GraphQL;
+  // capped GraphQL finishes still count toward the backfill counter.
+  assert.equal(P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: 2, outcome: 'no-more', newCount: 0, hadSnapshot: true, paused: true
+  }, healthyGql)).zeroStreak, 2, 'paused keeps the streak untouched');
+  assert.equal(P.evaluateDeadScrollHealth(Object.assign({
+    deadStreak: 2, outcome: 'gap-closed', stepsDone: 0, scrollMovedSteps: 0,
+    closeAnchored: false, initialFreshCount: 9, hadSnapshot: true, paused: true
+  }, healthyGql)).deadStreak, 2, 'paused keeps the dead streak untouched');
+  assert.equal(P.evaluateBackfillHealth(Object.assign({
+    zeroStreak: 1, outcome: 'capped-time', newCount: 0, hadSnapshot: true
+  }, healthyGql)).zeroStreak, 2, 'capped empty finish still counts under GraphQL');
+  // Wiring: finish-time evidence from this load's GraphQL counters.
+  assert.match(src, /freshGraphqlThisLoad: state\.capturedBySource\.graphql/, 'finish passes fresh GraphQL captures');
+  assert.match(src, /graphqlTweetsThisLoad: state\.graphqlStats\.tweets/, 'finish passes parsed GraphQL tweets');
+  assert.match(src, /lastGraphqlAtMs: state\.graphqlStats\.lastAtMs/, 'finish passes last GraphQL response time');
 });
 
 // --- Capture-health self-test (AH-2603): synthetic fixtures only. ---
